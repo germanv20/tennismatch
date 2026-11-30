@@ -3275,6 +3275,150 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Apply'**
   String get levelFilterApply;
+
+  /// No description provided for @linkedMatchNote.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} has 2 days to confirm this match; otherwise it confirms automatically.'**
+  String linkedMatchNote(Object name);
+
+  /// No description provided for @linkedOpponentSuggestion.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} is in the app. Link them?'**
+  String linkedOpponentSuggestion(Object name);
+
+  /// No description provided for @linkSuggestionYes.
+  ///
+  /// In en, this message translates to:
+  /// **'Link'**
+  String get linkSuggestionYes;
+
+  /// No description provided for @linkSuggestionNo.
+  ///
+  /// In en, this message translates to:
+  /// **'Not now'**
+  String get linkSuggestionNo;
+
+  /// No description provided for @sendForConfirmation.
+  ///
+  /// In en, this message translates to:
+  /// **'Send for confirmation'**
+  String get sendForConfirmation;
+
+  /// No description provided for @linkedMatchSent.
+  ///
+  /// In en, this message translates to:
+  /// **'Sent! {name} will be asked to confirm the match.'**
+  String linkedMatchSent(Object name);
+
+  /// No description provided for @linkedLimitDaily.
+  ///
+  /// In en, this message translates to:
+  /// **'You can send up to 2 matches for confirmation per day. Try again tomorrow.'**
+  String get linkedLimitDaily;
+
+  /// No description provided for @linkedLimitOpponent.
+  ///
+  /// In en, this message translates to:
+  /// **'You already sent {name} a match in the last 24 hours. Wait for their answer or try again tomorrow.'**
+  String linkedLimitOpponent(Object name);
+
+  /// No description provided for @linkedConfirmTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm match'**
+  String get linkedConfirmTitle;
+
+  /// No description provided for @linkedConfirmQuestion.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} logged this match with you. Is it correct?'**
+  String linkedConfirmQuestion(Object name);
+
+  /// No description provided for @linkedConfirmButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm'**
+  String get linkedConfirmButton;
+
+  /// No description provided for @linkedRejectButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Reject'**
+  String get linkedRejectButton;
+
+  /// No description provided for @linkedRejectDialogTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Reject this match?'**
+  String get linkedRejectDialogTitle;
+
+  /// No description provided for @linkedRejectDialogBody.
+  ///
+  /// In en, this message translates to:
+  /// **'The other player will be notified and the match won\'t count.'**
+  String get linkedRejectDialogBody;
+
+  /// No description provided for @linkedConfirmedSnack.
+  ///
+  /// In en, this message translates to:
+  /// **'Match confirmed'**
+  String get linkedConfirmedSnack;
+
+  /// No description provided for @linkedRejectedSnack.
+  ///
+  /// In en, this message translates to:
+  /// **'Match rejected'**
+  String get linkedRejectedSnack;
+
+  /// No description provided for @linkedNoLongerPending.
+  ///
+  /// In en, this message translates to:
+  /// **'This match was already answered or withdrawn.'**
+  String get linkedNoLongerPending;
+
+  /// No description provided for @linkedAutoConfirmOn.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirms automatically on {date}'**
+  String linkedAutoConfirmOn(Object date);
+
+  /// No description provided for @notificationLinkedConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} logged a match with you — confirm it'**
+  String notificationLinkedConfirm(Object name);
+
+  /// No description provided for @notificationLinkedRejected.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} rejected the match you logged'**
+  String notificationLinkedRejected(Object name);
+
+  /// No description provided for @awaitingConfirmationTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Awaiting confirmation'**
+  String get awaitingConfirmationTitle;
+
+  /// No description provided for @linkedWithdrawButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Withdraw'**
+  String get linkedWithdrawButton;
+
+  /// No description provided for @linkedWithdrawDialogTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Withdraw this match?'**
+  String get linkedWithdrawDialogTitle;
+
+  /// No description provided for @linkedWithdrawDialogBody.
+  ///
+  /// In en, this message translates to:
+  /// **'It will be cancelled and won\'t count. It still counts toward today\'s limit of 2.'**
+  String get linkedWithdrawDialogBody;
 }
 
 class _AppLocalizationsDelegate

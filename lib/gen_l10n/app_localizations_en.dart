@@ -1838,4 +1838,96 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get levelFilterApply => 'Apply';
+
+  @override
+  String linkedMatchNote(Object name) {
+    return '$name has 2 days to confirm this match; otherwise it confirms automatically.';
+  }
+
+  @override
+  String linkedOpponentSuggestion(Object name) {
+    return '$name is in the app. Link them?';
+  }
+
+  @override
+  String get linkSuggestionYes => 'Link';
+
+  @override
+  String get linkSuggestionNo => 'Not now';
+
+  @override
+  String get sendForConfirmation => 'Send for confirmation';
+
+  @override
+  String linkedMatchSent(Object name) {
+    return 'Sent! $name will be asked to confirm the match.';
+  }
+
+  @override
+  String get linkedLimitDaily =>
+      'You can send up to 2 matches for confirmation per day. Try again tomorrow.';
+
+  @override
+  String linkedLimitOpponent(Object name) {
+    return 'You already sent $name a match in the last 24 hours. Wait for their answer or try again tomorrow.';
+  }
+
+  @override
+  String get linkedConfirmTitle => 'Confirm match';
+
+  @override
+  String linkedConfirmQuestion(Object name) {
+    return '$name logged this match with you. Is it correct?';
+  }
+
+  @override
+  String get linkedConfirmButton => 'Confirm';
+
+  @override
+  String get linkedRejectButton => 'Reject';
+
+  @override
+  String get linkedRejectDialogTitle => 'Reject this match?';
+
+  @override
+  String get linkedRejectDialogBody =>
+      'The other player will be notified and the match won\'t count.';
+
+  @override
+  String get linkedConfirmedSnack => 'Match confirmed';
+
+  @override
+  String get linkedRejectedSnack => 'Match rejected';
+
+  @override
+  String get linkedNoLongerPending =>
+      'This match was already answered or withdrawn.';
+
+  @override
+  String linkedAutoConfirmOn(Object date) {
+    return 'Confirms automatically on $date';
+  }
+
+  @override
+  String notificationLinkedConfirm(Object name) {
+    return '$name logged a match with you — confirm it';
+  }
+
+  @override
+  String notificationLinkedRejected(Object name) {
+    return '$name rejected the match you logged';
+  }
+
+  @override
+  String get awaitingConfirmationTitle => 'Awaiting confirmation';
+
+  @override
+  String get linkedWithdrawButton => 'Withdraw';
+
+  @override
+  String get linkedWithdrawDialogTitle => 'Withdraw this match?';
+
+  @override
+  String get linkedWithdrawDialogBody =>
+      'It will be cancelled and won\'t count. It still counts toward today\'s limit of 2.';
 }

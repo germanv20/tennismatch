@@ -44,6 +44,20 @@ const strings = {
     doublesLinkedTitle: "🎾 Partido de dobles agregado",
     doublesLinkedBody: (name) =>
       `${name} te agregó a un partido de dobles. Míralo en tu historial.`,
+    linkedMatchTitle: "🎾 Confirma tu partido",
+    linkedMatchBody: (name) =>
+      `${name} registró un partido contigo. Confírmalo o recházalo; si no respondes, se confirma solo en 2 días.`,
+    linkedReminderTitle: "⏰ Partido por confirmar",
+    linkedReminderBody: (name) =>
+      `El partido que ${name} registró contigo se confirmará automáticamente en 24 horas. Revísalo ahora.`,
+    linkedConfirmedTitle: "🎾 Partido confirmado",
+    linkedConfirmedBody: (name) =>
+      `${name} confirmó el partido que registraste.`,
+    linkedAutoConfirmedBody: (name) =>
+      `El partido que registraste con ${name} se confirmó automáticamente.`,
+    linkedRejectedTitle: "🎾 Partido rechazado",
+    linkedRejectedBody: (name) =>
+      `${name} rechazó el partido que registraste.`,
   },
   en: {
     matchRequestTitle: "🎾 New Match Request",
@@ -71,6 +85,20 @@ const strings = {
     doublesLinkedTitle: "🎾 Doubles match added",
     doublesLinkedBody: (name) =>
       `${name} added you to a doubles match. Check your history.`,
+    linkedMatchTitle: "🎾 Confirm your match",
+    linkedMatchBody: (name) =>
+      `${name} logged a match with you. Confirm or reject it; if you don't answer, it confirms automatically in 2 days.`,
+    linkedReminderTitle: "⏰ Match waiting for you",
+    linkedReminderBody: (name) =>
+      `The match ${name} logged with you will be confirmed automatically in 24 hours. Review it now.`,
+    linkedConfirmedTitle: "🎾 Match confirmed",
+    linkedConfirmedBody: (name) =>
+      `${name} confirmed the match you logged.`,
+    linkedAutoConfirmedBody: (name) =>
+      `The match you logged with ${name} was confirmed automatically.`,
+    linkedRejectedTitle: "🎾 Match rejected",
+    linkedRejectedBody: (name) =>
+      `${name} rejected the match you logged.`,
   },
 };
 
@@ -1141,6 +1169,27 @@ exports.deleteMyAccount = onCall(async (request) => {
       .where("createdBy", "==", uid)
       .get();
 
+  // Linked singles matches still waiting for confirmation (either side):
+  // cancel them so nobody is left with a match that can never be answered
+  // (or auto-confirmed against a deleted profile).
+  const awaitingAsOpponent = await db.collection("matches")
+      .where("player2Uid", "==", uid)
+      .where("status", "==", "awaiting_confirmation")
+      .get();
+  const awaitingDocs = [
+    ...createdMatchesSnap.docs.filter(
+        (d) => d.data().status === "awaiting_confirmation"),
+    ...awaitingAsOpponent.docs,
+  ];
+  for (const doc of awaitingDocs) {
+    await doc.ref.update({
+      status: "cancelled",
+      cancelReason: "account_deleted",
+      cancelSilent: true,
+      cancelledAt: admin.firestore.FieldValue.serverTimestamp(),
+    });
+  }
+
   for (const doc of createdMatchesSnap.docs) {
     const match = doc.data();
     if (match.type !== "guest" && match.type !== "doubles_guest") continue;
@@ -1182,4 +1231,364 @@ exports.deleteMyAccount = onCall(async (request) => {
 
   console.log(`✅ Account ${uid} fully deleted`);
   return {success: true};
+});
+// ─────────────────────────────────────────────────────
+// LINKED SINGLES MATCHES (Batch D)
+//    A player logs a singles result against a REGISTERED opponent. The
+//    match is saved as type "regular" with status "awaiting_confirmation"
+//    and only becomes "completed" (which fires the normal stats / Elo /
+//    rating pipeline) when the opponent confirms, or automatically 2 days
+//    after submission. All writes go through these functions so the
+//    anti-abuse limits can't be bypassed from the client.
+//
+//    Limits (rolling 24h, tracked in users/{sender}.linkedSubmitLog, a
+//    list only the Admin SDK writes): max LINKED_DAILY_MAX submissions,
+//    max LINKED_PER_OPPONENT_MAX per opponent. Rejected/withdrawn
+//    submissions are marked void (v: true): they stop counting toward the
+//    per-opponent limit but still count toward the daily one.
+// ─────────────────────────────────────────────────────
+const LINKED_CONFIRM_MS = 2 * 24 * 60 * 60 * 1000;
+const LINKED_REMINDER_BEFORE_MS = 24 * 60 * 60 * 1000;
+const LINKED_WINDOW_MS = 24 * 60 * 60 * 1000;
+const LINKED_DAILY_MAX = 2;
+const LINKED_PER_OPPONENT_MAX = 1;
+const LINKED_MAX_SETS = 9;
+
+/**
+ * Validates and normalizes the sets sent by the client.
+ * @param {any} rawSets
+ * @return {Array<object>} Clean sets.
+ */
+function sanitizeLinkedSets(rawSets) {
+  if (!Array.isArray(rawSets) || rawSets.length === 0 ||
+      rawSets.length > LINKED_MAX_SETS) {
+    throw new HttpsError("invalid-argument", "invalid_sets");
+  }
+  const isScore = (n) => Number.isInteger(n) && n >= 0 && n <= 99;
+  return rawSets.map((s) => {
+    if (!s || !isScore(s.p1) || !isScore(s.p2)) {
+      throw new HttpsError("invalid-argument", "invalid_sets");
+    }
+    const out = {p1: s.p1, p2: s.p2};
+    if (s.tb1 != null || s.tb2 != null) {
+      if (!isScore(s.tb1) || !isScore(s.tb2)) {
+        throw new HttpsError("invalid-argument", "invalid_sets");
+      }
+      out.tb1 = s.tb1;
+      out.tb2 = s.tb2;
+    }
+    return out;
+  });
+}
+
+/**
+ * Creates a singles match awaiting the (registered) opponent's confirmation.
+ */
+exports.createLinkedSinglesMatch = onCall(async (request) => {
+  if (!request.auth) {
+    throw new HttpsError("unauthenticated", "You must be signed in.");
+  }
+  const senderUid = request.auth.uid;
+  const d = request.data || {};
+  const opponentUid = d.opponentUid;
+  if (typeof opponentUid !== "string" || !opponentUid ||
+      opponentUid === senderUid) {
+    throw new HttpsError("invalid-argument", "invalid_opponent");
+  }
+
+  const sets = sanitizeLinkedSets(d.sets);
+  let p1Wins = 0;
+  let p2Wins = 0;
+  for (const s of sets) {
+    if (s.p1 > s.p2) p1Wins++;
+    if (s.p2 > s.p1) p2Wins++;
+  }
+  const isTie = p1Wins === p2Wins;
+  const winnerUid = isTie ? null : (p1Wins > p2Wins ? senderUid : opponentUid);
+
+  const duration = d.durationMinutes;
+  if (!Number.isInteger(duration) || duration <= 0 || duration > 1000) {
+    throw new HttpsError("invalid-argument", "invalid_duration");
+  }
+  const location = typeof d.location === "string" ? d.location.trim() : "";
+  if (!location || location.length > 200) {
+    throw new HttpsError("invalid-argument", "invalid_location");
+  }
+  const matchDateMs = d.matchDateMs;
+  if (!Number.isFinite(matchDateMs) ||
+      matchDateMs > Date.now() + 24 * 60 * 60 * 1000) {
+    throw new HttpsError("invalid-argument", "invalid_date");
+  }
+  const allowedModes =
+      ["official", "proSet", "open", "tiebreakOnly", "shortSet"];
+  const scoringMode = allowedModes.includes(d.scoringMode) ?
+    d.scoringMode : "official";
+  const notes = typeof d.notes === "string" ? d.notes.trim().slice(0, 500) : "";
+
+  const senderRef = db.collection("users").doc(senderUid);
+  const opponentRef = db.collection("users").doc(opponentUid);
+  const matchRef = db.collection("matches").doc();
+  const nowMs = Date.now();
+  let senderName = "Player";
+
+  await db.runTransaction(async (tx) => {
+    const [senderSnap, opponentSnap] =
+        await Promise.all([tx.get(senderRef), tx.get(opponentRef)]);
+    if (!senderSnap.exists) {
+      throw new HttpsError("failed-precondition", "invalid_sender");
+    }
+    if (!opponentSnap.exists) {
+      throw new HttpsError("not-found", "invalid_opponent");
+    }
+
+    const log = (senderSnap.data().linkedSubmitLog || [])
+        .filter((e) => e && nowMs - e.t < LINKED_WINDOW_MS);
+    if (log.length >= LINKED_DAILY_MAX) {
+      throw new HttpsError("resource-exhausted", "daily_limit");
+    }
+    const sameOpponent =
+        log.filter((e) => e.o === opponentUid && !e.v).length;
+    if (sameOpponent >= LINKED_PER_OPPONENT_MAX) {
+      throw new HttpsError("resource-exhausted", "opponent_limit");
+    }
+
+    senderName = senderSnap.data().name || "Player";
+    const opponentName = opponentSnap.data().name || "Player";
+
+    log.push({t: nowMs, o: opponentUid, m: matchRef.id});
+    tx.update(senderRef, {linkedSubmitLog: log});
+
+    const matchDate = admin.firestore.Timestamp.fromMillis(matchDateMs);
+    tx.set(matchRef, {
+      type: "regular",
+      status: "awaiting_confirmation",
+      submittedVia: "linked_guest",
+      createdBy: senderUid,
+      players: [senderUid, opponentUid],
+      player1Uid: senderUid,
+      player2Uid: opponentUid,
+      playerNames: {[senderUid]: senderName, [opponentUid]: opponentName},
+      winnerUid: winnerUid,
+      isTie: isTie,
+      submittedAt: admin.firestore.FieldValue.serverTimestamp(),
+      confirmBy: admin.firestore.Timestamp.fromMillis(nowMs + LINKED_CONFIRM_MS),
+      reminderSent: false,
+      result: {
+        sets: sets,
+        location: location,
+        durationMinutes: duration,
+        matchDate: matchDate,
+        scoringMode: scoringMode,
+        ...(d.superTiebreakDecider === true ?
+          {superTiebreakDecider: true} : {}),
+        ...(notes ? {notes: notes} : {}),
+      },
+      summary: {
+        p1Name: senderName,
+        p2Name: opponentName,
+        p1Sets: p1Wins,
+        p2Sets: p2Wins,
+        matchDate: matchDate,
+      },
+    });
+  });
+
+  // Push to the opponent (outside the transaction)
+  const oppSnap = await opponentRef.get();
+  const t = getStrings((oppSnap.data() || {}).locale || "en");
+  await sendPushToUser(opponentUid, {
+    notification: {
+      title: t.linkedMatchTitle,
+      body: t.linkedMatchBody(senderName),
+    },
+    android: {notification: {channelId: "default"}},
+    data: {type: "linked_match_confirm", matchId: matchRef.id},
+  });
+
+  return {matchId: matchRef.id};
+});
+
+/**
+ * Marks the sender's log entry for a match as void (rejected/withdrawn).
+ * @param {object} tx Firestore transaction.
+ * @param {string} senderUid
+ * @param {string} matchId
+ * @param {object} senderSnap Already-read sender snapshot.
+ */
+function voidLinkedLogEntry(tx, senderUid, matchId, senderSnap) {
+  const log = (senderSnap.data() || {}).linkedSubmitLog || [];
+  const updated = log.map((e) => e && e.m === matchId ? {...e, v: true} : e);
+  tx.update(db.collection("users").doc(senderUid), {linkedSubmitLog: updated});
+}
+
+/**
+ * Sends the outcome push (confirmed / rejected) to the sender.
+ * @param {string} senderUid
+ * @param {string} otherUid
+ * @param {string} matchId
+ * @param {string} kind "confirmed" | "autoConfirmed" | "rejected"
+ * @return {Promise<void>}
+ */
+async function notifyLinkedOutcome(senderUid, otherUid, matchId, kind) {
+  const [senderSnap, otherSnap] = await Promise.all([
+    db.collection("users").doc(senderUid).get(),
+    db.collection("users").doc(otherUid).get(),
+  ]);
+  if (!senderSnap.exists) return;
+  const t = getStrings(senderSnap.data().locale || "en");
+  const otherName = (otherSnap.data() || {}).name || "Player";
+  let title = t.linkedConfirmedTitle;
+  let body = t.linkedConfirmedBody(otherName);
+  if (kind === "autoConfirmed") body = t.linkedAutoConfirmedBody(otherName);
+  if (kind === "rejected") {
+    title = t.linkedRejectedTitle;
+    body = t.linkedRejectedBody(otherName);
+  }
+  await sendPushToUser(senderUid, {
+    notification: {title, body},
+    android: {notification: {channelId: "default"}},
+    data: {type: "linked_match_outcome", matchId, outcome: kind},
+  });
+}
+
+/**
+ * Confirm / reject (opponent) or withdraw (sender) an awaiting match.
+ */
+exports.respondLinkedSinglesMatch = onCall(async (request) => {
+  if (!request.auth) {
+    throw new HttpsError("unauthenticated", "You must be signed in.");
+  }
+  const uid = request.auth.uid;
+  const {matchId, action} = request.data || {};
+  if (typeof matchId !== "string" || !matchId ||
+      !["confirm", "reject", "withdraw"].includes(action)) {
+    throw new HttpsError("invalid-argument", "invalid_request");
+  }
+
+  const matchRef = db.collection("matches").doc(matchId);
+  let senderUid;
+  let opponentUid;
+
+  await db.runTransaction(async (tx) => {
+    const snap = await tx.get(matchRef);
+    if (!snap.exists) throw new HttpsError("not-found", "not_found");
+    const m = snap.data();
+    if (m.status !== "awaiting_confirmation") {
+      throw new HttpsError("failed-precondition", "not_awaiting");
+    }
+    senderUid = m.createdBy;
+    opponentUid = m.player2Uid;
+
+    if (action === "withdraw") {
+      if (uid !== senderUid) {
+        throw new HttpsError("permission-denied", "not_allowed");
+      }
+    } else if (uid !== opponentUid) {
+      throw new HttpsError("permission-denied", "not_allowed");
+    }
+
+    if (action === "confirm") {
+      // Confirmed: the opponent accepted, so this no longer counts toward
+      // the per-opponent limit (the daily limit still counts it).
+      const senderSnap = await tx.get(db.collection("users").doc(senderUid));
+      tx.update(matchRef, {
+        status: "completed",
+        completedAt: admin.firestore.FieldValue.serverTimestamp(),
+        confirmedAt: admin.firestore.FieldValue.serverTimestamp(),
+        confirmedBy: uid,
+      });
+      if (senderSnap.exists) {
+        voidLinkedLogEntry(tx, senderUid, matchId, senderSnap);
+      }
+    } else {
+      const senderSnap = await tx.get(db.collection("users").doc(senderUid));
+      tx.update(matchRef, {
+        status: action === "reject" ? "rejected" : "withdrawn",
+        respondedAt: admin.firestore.FieldValue.serverTimestamp(),
+      });
+      if (senderSnap.exists) {
+        voidLinkedLogEntry(tx, senderUid, matchId, senderSnap);
+      }
+    }
+  });
+
+  if (action === "confirm") {
+    await notifyLinkedOutcome(senderUid, opponentUid, matchId, "confirmed");
+  } else if (action === "reject") {
+    await notifyLinkedOutcome(senderUid, opponentUid, matchId, "rejected");
+  }
+  return {success: true};
+});
+
+// Hourly: remind the opponent 24h before the deadline, and auto-confirm
+// matches whose deadline has passed.
+exports.onLinkedMatchAutoConfirm = onSchedule("every 60 minutes", async () => {
+  const snap = await db.collection("matches")
+      .where("status", "==", "awaiting_confirmation")
+      .get();
+  const nowMs = Date.now();
+
+  for (const doc of snap.docs) {
+    try {
+      const m = doc.data();
+      if (m.submittedVia !== "linked_guest") continue;
+      const confirmByMs = m.confirmBy && m.confirmBy.toMillis ?
+        m.confirmBy.toMillis() : null;
+      if (!confirmByMs) continue;
+
+      if (confirmByMs <= nowMs) {
+        // Both accounts must still exist, otherwise cancel quietly.
+        const [a, b] = await Promise.all([
+          db.collection("users").doc(m.createdBy).get(),
+          db.collection("users").doc(m.player2Uid).get(),
+        ]);
+        if (!a.exists || !b.exists) {
+          await doc.ref.update({
+            status: "cancelled",
+            cancelReason: "account_deleted",
+            cancelSilent: true,
+            cancelledAt: admin.firestore.FieldValue.serverTimestamp(),
+          });
+          continue;
+        }
+        let confirmed = false;
+        await db.runTransaction(async (tx) => {
+          const fresh = await tx.get(doc.ref);
+          if (!fresh.exists ||
+              fresh.data().status !== "awaiting_confirmation") return;
+          tx.update(doc.ref, {
+            status: "completed",
+            completedAt: admin.firestore.FieldValue.serverTimestamp(),
+            confirmedAt: admin.firestore.FieldValue.serverTimestamp(),
+            autoConfirmed: true,
+          });
+          confirmed = true;
+        });
+        if (confirmed) {
+          await notifyLinkedOutcome(
+              m.createdBy, m.player2Uid, doc.id, "autoConfirmed");
+        }
+      } else if (!m.reminderSent &&
+          confirmByMs - nowMs <= LINKED_REMINDER_BEFORE_MS) {
+        const [oppSnap, senderSnap] = await Promise.all([
+          db.collection("users").doc(m.player2Uid).get(),
+          db.collection("users").doc(m.createdBy).get(),
+        ]);
+        if (!oppSnap.exists) continue;
+        const t = getStrings(oppSnap.data().locale || "en");
+        await sendPushToUser(m.player2Uid, {
+          notification: {
+            title: t.linkedReminderTitle,
+            body: t.linkedReminderBody(
+                (senderSnap.data() || {}).name || "Player"),
+          },
+          android: {notification: {channelId: "default"}},
+          data: {type: "linked_match_confirm", matchId: doc.id},
+        });
+        await doc.ref.update({reminderSent: true});
+      }
+    } catch (e) {
+      console.log(`⚠️ Linked match ${doc.id} processing failed:`, e);
+    }
+  }
 });

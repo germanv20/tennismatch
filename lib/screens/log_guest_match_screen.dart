@@ -3,9 +3,11 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:country_picker/country_picker.dart';
+import 'package:cloud_functions/cloud_functions.dart';
 import 'package:tennismatch/gen_l10n/app_localizations.dart';
 import '../main.dart' show navigatorKey;
 import '../widgets/set_score_row.dart';
+import '../widgets/linkable_player_field.dart';
 import '../utils/store_links.dart';
 
 class LogGuestMatchScreen extends StatefulWidget {
@@ -54,11 +56,89 @@ class _LogGuestMatchScreenState extends State<LogGuestMatchScreen> {
   // most Official matches still want a real 3rd set.
   bool officialSuperTiebreakEnabled = false;
 
+  // ── Linked opponent (Batch D) ──
+  // When set, the opponent is a registered player: the match is sent to them
+  // for confirmation (createLinkedSinglesMatch) instead of being saved as a
+  // guest match. The phone field is hidden while linked.
+  String? linkedOpponentUid;
+  // A registered user found by typing their phone number (suggestion card).
+  String? _suggestedUid;
+  String? _suggestedName;
+  // Phone numbers whose suggestion the user already declined.
+  final Set<String> _declinedSuggestionPhones = {};
+  String _lastLookedUpPhone = '';
+
+  bool get _isLinked => linkedOpponentUid != null;
+
   @override
   void initState() {
     super.initState();
     addSet();
     _loadCurrentUser();
+    opponentPhoneController.addListener(_onPhoneChanged);
+  }
+
+  String _normalizedPhoneInput() {
+    final raw = opponentPhoneController.text
+        .trim()
+        .replaceAll(RegExp(r'[\s\-\(\)]'), '');
+    if (raw.isEmpty) return '';
+    return raw.startsWith('+') ? raw : '+$raw';
+  }
+
+  /// Looks up a registered user with the typed phone number and, if found,
+  /// shows the "This person is in the app — link them?" suggestion.
+  Future<void> _onPhoneChanged() async {
+    if (_isLinked) return;
+    final phone = _normalizedPhoneInput();
+    if (phone == _lastLookedUpPhone) return;
+    _lastLookedUpPhone = phone;
+    if (phone.replaceAll('+', '').length < 9 ||
+        _declinedSuggestionPhones.contains(phone)) {
+      if (_suggestedUid != null && mounted) {
+        setState(() {
+          _suggestedUid = null;
+          _suggestedName = null;
+        });
+      }
+      return;
+    }
+    try {
+      final snap = await FirebaseFirestore.instance
+          .collection('users')
+          .where('phoneNumber', isEqualTo: phone)
+          .limit(1)
+          .get();
+      if (!mounted || phone != _lastLookedUpPhone) return;
+      final doc = snap.docs.isEmpty ? null : snap.docs.first;
+      if (doc != null && doc.id != currentUserUid) {
+        setState(() {
+          _suggestedUid = doc.id;
+          _suggestedName = (doc.data()['name'] as String?) ?? '';
+        });
+      } else if (_suggestedUid != null) {
+        setState(() {
+          _suggestedUid = null;
+          _suggestedName = null;
+        });
+      }
+    } catch (e) {
+      debugPrint('Phone lookup failed: $e');
+    }
+  }
+
+  void _linkOpponent(PickedPlayer? player) {
+    setState(() {
+      if (player == null) {
+        linkedOpponentUid = null;
+        opponentNameController.clear();
+      } else {
+        linkedOpponentUid = player.uid;
+        opponentNameController.text = player.name;
+        _suggestedUid = null;
+        _suggestedName = null;
+      }
+    });
   }
 
   Future<void> _loadCurrentUser() async {
@@ -594,6 +674,18 @@ class _LogGuestMatchScreenState extends State<LogGuestMatchScreen> {
       return;
     }
 
+    // ── Linked registered opponent: send for confirmation instead ──
+    if (_isLinked) {
+      await _sendLinkedMatch(
+        loc: loc,
+        sets: formattedSets,
+        duration: duration,
+        location: location,
+        officialDeciderReached: officialDeciderReached,
+      );
+      return;
+    }
+
     // ── Build match document ──
     final uid = currentUserUid!;
     // Normalise phone to E.164 with + prefix for consistent storage.
@@ -709,6 +801,51 @@ class _LogGuestMatchScreenState extends State<LogGuestMatchScreen> {
     );
   }
 
+  /// Linked flow: asks the server to create the match as "awaiting
+  /// confirmation" (limits are enforced there), then returns to Home.
+  Future<void> _sendLinkedMatch({
+    required AppLocalizations loc,
+    required List<Map<String, dynamic>> sets,
+    required int duration,
+    required String location,
+    required bool officialDeciderReached,
+  }) async {
+    final opponentName = opponentNameController.text.trim();
+    // Captured before the await so nothing touches `context` afterwards.
+    final navigator = Navigator.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      await FirebaseFunctions.instance
+          .httpsCallable('createLinkedSinglesMatch')
+          .call({
+        'opponentUid': linkedOpponentUid,
+        'sets': sets,
+        'durationMinutes': duration,
+        'location': location,
+        'matchDateMs': selectedMatchDate!.millisecondsSinceEpoch,
+        'scoringMode': scoringMode.name,
+        'superTiebreakDecider': officialDeciderReached,
+        'notes': notesController.text.trim(),
+      });
+    } on FirebaseFunctionsException catch (e) {
+      if (e.message == 'daily_limit') {
+        showError(loc.linkedLimitDaily);
+      } else if (e.message == 'opponent_limit') {
+        showError(loc.linkedLimitOpponent(opponentName));
+      } else {
+        debugPrint('createLinkedSinglesMatch failed: ${e.code} ${e.message}');
+        showError(loc.failedToSaveGuestMatch);
+      }
+      return;
+    }
+
+    if (!mounted) return;
+    navigator.pop(true);
+    messenger.showSnackBar(
+      SnackBar(content: Text(loc.linkedMatchSent(opponentName))),
+    );
+  }
+
   /// Shows the share dialog using the root navigator key so it works
   /// even after this screen has been popped from the stack
   Future<void> _showShareDialogOnRoot({
@@ -790,29 +927,91 @@ class _LogGuestMatchScreenState extends State<LogGuestMatchScreen> {
 
             const SizedBox(height: 12),
 
-            TextField(
+            LinkablePlayerField(
               controller: opponentNameController,
-              textCapitalization: TextCapitalization.words,
-              decoration: InputDecoration(
-                labelText: loc.guestOpponentName,
-                border: const OutlineInputBorder(),
-                prefixIcon: const Icon(Icons.person_outline),
-              ),
+              label: loc.guestOpponentName,
+              linkedUid: linkedOpponentUid,
+              excludeUids: {if (currentUserUid != null) currentUserUid!},
+              onLinked: _linkOpponent,
+              onTextChanged: () => setState(() {}),
             ),
 
             const SizedBox(height: 12),
 
-            TextField(
-              controller: opponentPhoneController,
-              keyboardType: TextInputType.phone,
-              decoration: InputDecoration(
-                labelText: loc.guestOpponentPhone,
-                hintText: loc.phoneNumberHint,
-                border: const OutlineInputBorder(),
-                prefixIcon: const Icon(Icons.phone_outlined),
-                helperText: loc.phoneOptionalHint,
+            if (_isLinked)
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: Colors.green.withValues(alpha: 0.08),
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(color: Colors.green.withValues(alpha: 0.4)),
+                ),
+                child: Row(
+                  children: [
+                    const Icon(Icons.verified_user,
+                        color: Colors.green, size: 20),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        loc.linkedMatchNote(opponentNameController.text),
+                        style: const TextStyle(fontSize: 13),
+                      ),
+                    ),
+                  ],
+                ),
+              )
+            else ...[
+              TextField(
+                controller: opponentPhoneController,
+                keyboardType: TextInputType.phone,
+                decoration: InputDecoration(
+                  labelText: loc.guestOpponentPhone,
+                  hintText: loc.phoneNumberHint,
+                  border: const OutlineInputBorder(),
+                  prefixIcon: const Icon(Icons.phone_outlined),
+                  helperText: loc.phoneOptionalHint,
+                ),
               ),
-            ),
+              if (_suggestedUid != null)
+                Container(
+                  margin: const EdgeInsets.only(top: 12),
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: Colors.blue.withValues(alpha: 0.08),
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(color: Colors.blue.withValues(alpha: 0.4)),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        loc.linkedOpponentSuggestion(_suggestedName ?? ''),
+                        style: const TextStyle(
+                            fontSize: 14, fontWeight: FontWeight.w600),
+                      ),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.end,
+                        children: [
+                          TextButton(
+                            onPressed: () => setState(() {
+                              _declinedSuggestionPhones
+                                  .add(_normalizedPhoneInput());
+                              _suggestedUid = null;
+                              _suggestedName = null;
+                            }),
+                            child: Text(loc.linkSuggestionNo),
+                          ),
+                          ElevatedButton(
+                            onPressed: () => _linkOpponent(PickedPlayer(
+                                _suggestedUid!, _suggestedName ?? '')),
+                            child: Text(loc.linkSuggestionYes),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+            ],
 
             const SizedBox(height: 24),
 
@@ -1172,7 +1371,7 @@ class _LogGuestMatchScreenState extends State<LogGuestMatchScreen> {
                         ),
                       )
                     : Text(
-                        loc.saveResult,
+                        _isLinked ? loc.sendForConfirmation : loc.saveResult,
                         style: const TextStyle(fontSize: 16),
                       ),
               ),

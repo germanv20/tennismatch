@@ -1,6 +1,7 @@
 import '../utils/doubles_utils.dart';
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:cloud_functions/cloud_functions.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:tennismatch/gen_l10n/app_localizations.dart';
 import '../widgets/match_card.dart';
@@ -963,6 +964,129 @@ class _MatchHistoryScreenState extends State<MatchHistoryScreen> {
     );
   }
 
+  /// Matches I sent to a registered opponent that still await their
+  /// confirmation (Batch D). Hidden when there are none. Each card offers
+  /// Withdraw (server-side, via respondLinkedSinglesMatch).
+  Widget _buildAwaitingSection(
+    BuildContext context,
+    AppLocalizations loc,
+    String currentUid,
+  ) {
+    return StreamBuilder<QuerySnapshot>(
+      stream: FirebaseFirestore.instance
+          .collection('matches')
+          .where('players', arrayContains: currentUid)
+          .where('status', isEqualTo: 'awaiting_confirmation')
+          .snapshots(),
+      builder: (context, snapshot) {
+        final docs = (snapshot.data?.docs ?? const <QueryDocumentSnapshot>[])
+            .where((d) =>
+                (d.data() as Map<String, dynamic>)['createdBy'] == currentUid)
+            .toList();
+        if (docs.isEmpty) return const SizedBox.shrink();
+
+        return Container(
+          width: double.infinity,
+          color: Colors.amber.withValues(alpha: 0.12),
+          padding: const EdgeInsets.fromLTRB(16, 10, 16, 6),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                loc.awaitingConfirmationTitle,
+                style: const TextStyle(
+                    fontWeight: FontWeight.bold, fontSize: 14),
+              ),
+              const SizedBox(height: 4),
+              for (final doc in docs) _buildAwaitingRow(context, loc, doc),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildAwaitingRow(
+    BuildContext context,
+    AppLocalizations loc,
+    QueryDocumentSnapshot doc,
+  ) {
+    final m = doc.data() as Map<String, dynamic>;
+    final summary = (m['summary'] as Map?) ?? {};
+    final result = (m['result'] as Map?) ?? {};
+    final opponent = formatNameDisplay((summary['p2Name'] ?? '').toString());
+    final sets = (result['sets'] as List?) ?? const [];
+    final score = sets.map((s) => '${s['p1']}-${s['p2']}').join(', ');
+    final confirmBy = (m['confirmBy'] as Timestamp?)?.toDate();
+    final deadline = confirmBy == null
+        ? ''
+        : loc.linkedAutoConfirmOn(
+            '${confirmBy.day}/${confirmBy.month}/${confirmBy.year}');
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      child: Row(
+        children: [
+          const Icon(Icons.hourglass_top, size: 20, color: Colors.amber),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('$opponent · $score',
+                    style: const TextStyle(fontWeight: FontWeight.w600)),
+                if (deadline.isNotEmpty)
+                  Text(deadline,
+                      style:
+                          TextStyle(fontSize: 11, color: Colors.grey[700])),
+              ],
+            ),
+          ),
+          TextButton(
+            onPressed: () => _withdrawAwaiting(context, loc, doc.id),
+            child: Text(loc.linkedWithdrawButton),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _withdrawAwaiting(
+    BuildContext context,
+    AppLocalizations loc,
+    String matchId,
+  ) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(loc.linkedWithdrawDialogTitle),
+        content: Text(loc.linkedWithdrawDialogBody),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: Text(loc.cancel),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: Text(loc.linkedWithdrawButton,
+                style: const TextStyle(color: Colors.red)),
+          ),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    try {
+      await FirebaseFunctions.instance
+          .httpsCallable('respondLinkedSinglesMatch')
+          .call({'matchId': matchId, 'action': 'withdraw'});
+    } catch (e) {
+      debugPrint('Withdraw failed: $e');
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(loc.somethingWentWrong)));
+    }
+  }
+
   /// Builds a tab label like "Singles (12)" with a live count of completed
   /// matches for that tab's type(s), so the user doesn't need to scroll
   /// to know how many matches they have logged.
@@ -1052,16 +1176,23 @@ class _MatchHistoryScreenState extends State<MatchHistoryScreen> {
         body: SafeArea(
           child: TabBarView(
             children: [
-              // Singles tab
-              _buildMatchList(
-                context, loc, currentUid,
-                ['regular', 'guest'],
-                loc.noMatchHistory,
-                loc.playMatchesToSeeHistory,
-                filterName: _singlesFilterName,
-                filterResult: _singlesFilterResult,
-                filterType: _singlesFilterType,
-                filterPeriod: _singlesFilterPeriod,
+              // Singles tab (with the "awaiting confirmation" section on top)
+              Column(
+                children: [
+                  _buildAwaitingSection(context, loc, currentUid),
+                  Expanded(
+                    child: _buildMatchList(
+                      context, loc, currentUid,
+                      ['regular', 'guest'],
+                      loc.noMatchHistory,
+                      loc.playMatchesToSeeHistory,
+                      filterName: _singlesFilterName,
+                      filterResult: _singlesFilterResult,
+                      filterType: _singlesFilterType,
+                      filterPeriod: _singlesFilterPeriod,
+                    ),
+                  ),
+                ],
               ),
               // Doubles tab
               _buildMatchList(

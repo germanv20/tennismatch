@@ -12,6 +12,7 @@ import '../widgets/skill_level_prompt.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'available_players_screen.dart';
 import 'match_history_screen.dart';
+import 'linked_match_confirm_screen.dart';
 import 'match_details_screen.dart';
 import 'my_matches_screen.dart';
 import 'incoming_requests_screen.dart';
@@ -92,7 +93,7 @@ class _BellNotificationItem {
   /// Null for 'doubles_linked' items (they come from a match, and "seen" is
   /// stored on the phone, not on a Firestore doc).
   final DocumentReference? requestRef;
-  final String type; // 'incoming_pending' | 'accepted' | 'rejected' | 'doubles_linked'
+  final String type; // 'incoming_pending' | 'accepted' | 'rejected' | 'doubles_linked' | 'linked_confirm' | 'linked_rejected' | ...
   final String? matchId;
   final String otherName;
   final Timestamp? timestamp;
@@ -132,6 +133,9 @@ class _HomeScreenState extends State<HomeScreen> {
   Set<String> _seenLinked = {};
   late final Stream<QuerySnapshot> _linkedStream;
   late final Stream<QuerySnapshot> _cancelledStream;
+  // Linked singles matches awaiting confirmation (recipient) / rejected (sender).
+  late final Stream<QuerySnapshot> _awaitingStream;
+  late final Stream<QuerySnapshot> _rejectedStream;
   final GlobalKey _profileCardKey = GlobalKey();
   OverlayEntry? _tipEntry;
 
@@ -247,6 +251,16 @@ class _HomeScreenState extends State<HomeScreen> {
         .where('players', arrayContains: widget.currentUser.uid)
         .where('status', isEqualTo: 'cancelled')
         .snapshots();
+    _awaitingStream = FirebaseFirestore.instance
+        .collection('matches')
+        .where('players', arrayContains: widget.currentUser.uid)
+        .where('status', isEqualTo: 'awaiting_confirmation')
+        .snapshots();
+    _rejectedStream = FirebaseFirestore.instance
+        .collection('matches')
+        .where('players', arrayContains: widget.currentUser.uid)
+        .where('status', isEqualTo: 'rejected')
+        .snapshots();
     _loadSeenLinked();
     WidgetsBinding.instance
         .addPostFrameCallback((_) => _maybeShowProfileCardTip());
@@ -286,6 +300,33 @@ class _HomeScreenState extends State<HomeScreen> {
       if (m['cancelSilent'] == true) return false;
       if (_seenLinked.contains(d.id)) return false;
       final ts = m['cancelledAt'] as Timestamp?;
+      return ts != null && ts.toDate().isAfter(cutoff);
+    }).toList();
+  }
+
+  /// Linked singles matches another player logged against me that still
+  /// wait for my confirmation (clears itself once I answer or it auto-confirms).
+  List<QueryDocumentSnapshot> _awaitingForMeDocs(QuerySnapshot? snap) {
+    if (snap == null) return const [];
+    final me = widget.currentUser.uid;
+    return snap.docs.where((d) {
+      final m = d.data() as Map<String, dynamic>;
+      return m['player2Uid'] == me && m['createdBy'] != me;
+    }).toList();
+  }
+
+  /// Linked singles matches I sent that the opponent rejected (last week,
+  /// not yet dismissed — seen ids are phone-local, same set as doubles).
+  List<QueryDocumentSnapshot> _unseenRejectedDocs(QuerySnapshot? snap) {
+    if (snap == null) return const [];
+    final me = widget.currentUser.uid;
+    final cutoff =
+        DateTime.now().subtract(const Duration(days: _linkedWindowDays));
+    return snap.docs.where((d) {
+      final m = d.data() as Map<String, dynamic>;
+      if (m['createdBy'] != me) return false;
+      if (_seenLinked.contains(d.id)) return false;
+      final ts = m['respondedAt'] as Timestamp?;
       return ts != null && ts.toDate().isAfter(cutoff);
     }).toList();
   }
@@ -913,19 +954,35 @@ class _HomeScreenState extends State<HomeScreen> {
                       builder: (context, cancelledSnap) {
                         final cancelledCount =
                             _unseenCancelledDocs(cancelledSnap.data).length;
-                        final total = incomingCount +
-                            acceptedCount +
-                            rejectedCount +
-                            linkedCount +
-                            cancelledCount;
-                        return NotificationBadge(
-                          count: total,
-                          child: IconButton(
-                            key: _bellKey,
-                            icon: const Icon(Icons.notifications_outlined),
-                            tooltip: loc.notificationsTooltip,
-                            onPressed: () => _showNotificationsDropdown(loc),
-                          ),
+                        return StreamBuilder<QuerySnapshot>(
+                          stream: _awaitingStream,
+                          builder: (context, awaitingSnap) {
+                            return StreamBuilder<QuerySnapshot>(
+                              stream: _rejectedStream,
+                              builder: (context, linkedRejSnap) {
+                                final total = incomingCount +
+                                    acceptedCount +
+                                    rejectedCount +
+                                    linkedCount +
+                                    cancelledCount +
+                                    _awaitingForMeDocs(awaitingSnap.data)
+                                        .length +
+                                    _unseenRejectedDocs(linkedRejSnap.data)
+                                        .length;
+                                return NotificationBadge(
+                                  count: total,
+                                  child: IconButton(
+                                    key: _bellKey,
+                                    icon: const Icon(
+                                        Icons.notifications_outlined),
+                                    tooltip: loc.notificationsTooltip,
+                                    onPressed: () =>
+                                        _showNotificationsDropdown(loc),
+                                  ),
+                                );
+                              },
+                            );
+                          },
                         );
                       },
                     );
@@ -1088,6 +1145,50 @@ class _HomeScreenState extends State<HomeScreen> {
       ));
     }
 
+    // Linked singles matches: waiting for my confirmation, and ones I sent
+    // that were rejected.
+    final awaitingSnap = await firestore
+        .collection('matches')
+        .where('players', arrayContains: uid)
+        .where('status', isEqualTo: 'awaiting_confirmation')
+        .get();
+    for (final doc in _awaitingForMeDocs(awaitingSnap)) {
+      final data = doc.data() as Map<String, dynamic>;
+      final senderUid = data['createdBy'] as String? ?? '';
+      String name = '';
+      if (senderUid.isNotEmpty) {
+        final u = await firestore.collection('users').doc(senderUid).get();
+        name = (u.data()?['name'] as String?) ?? '';
+      }
+      results.add(_BellNotificationItem(
+        matchId: doc.id,
+        type: 'linked_confirm',
+        otherName: name,
+        timestamp: data['submittedAt'] as Timestamp?,
+      ));
+    }
+
+    final rejectedLinkedSnap = await firestore
+        .collection('matches')
+        .where('players', arrayContains: uid)
+        .where('status', isEqualTo: 'rejected')
+        .get();
+    for (final doc in _unseenRejectedDocs(rejectedLinkedSnap)) {
+      final data = doc.data() as Map<String, dynamic>;
+      final oppUid = data['player2Uid'] as String? ?? '';
+      String name = '';
+      if (oppUid.isNotEmpty) {
+        final u = await firestore.collection('users').doc(oppUid).get();
+        name = (u.data()?['name'] as String?) ?? '';
+      }
+      results.add(_BellNotificationItem(
+        matchId: doc.id,
+        type: 'linked_rejected',
+        otherName: name,
+        timestamp: data['respondedAt'] as Timestamp?,
+      ));
+    }
+
     results.sort((a, b) {
       final at = a.timestamp?.millisecondsSinceEpoch ?? 0;
       final bt = b.timestamp?.millisecondsSinceEpoch ?? 0;
@@ -1126,6 +1227,16 @@ class _HomeScreenState extends State<HomeScreen> {
         icon = Icons.delete_outline;
         color = Colors.red;
         text = loc.notificationDeletionRequest(formatNameDisplay(item.otherName));
+        break;
+      case 'linked_confirm':
+        icon = Icons.how_to_reg;
+        color = Colors.blue;
+        text = loc.notificationLinkedConfirm(formatNameDisplay(item.otherName));
+        break;
+      case 'linked_rejected':
+        icon = Icons.cancel;
+        color = Colors.red;
+        text = loc.notificationLinkedRejected(formatNameDisplay(item.otherName));
         break;
       case 'doubles_linked':
         icon = Icons.sports_tennis;
@@ -1245,6 +1356,23 @@ class _HomeScreenState extends State<HomeScreen> {
 
     if (item.type == 'deletion_request') {
       await _openMatchDetailsFromBell(item.matchId);
+      return;
+    }
+
+    if (item.type == 'linked_confirm') {
+      if (item.matchId == null || !mounted) return;
+      Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) => LinkedMatchConfirmScreen(matchId: item.matchId!),
+        ),
+      );
+      return;
+    }
+
+    if (item.type == 'linked_rejected') {
+      // Nothing to open: just dismiss the notice.
+      if (item.matchId != null) await _markLinkedSeen(item.matchId!);
       return;
     }
 

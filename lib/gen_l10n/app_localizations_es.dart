@@ -1859,4 +1859,96 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get levelFilterApply => 'Aplicar';
+
+  @override
+  String linkedMatchNote(Object name) {
+    return '$name tiene 2 días para confirmar este partido; si no responde, se confirma automáticamente.';
+  }
+
+  @override
+  String linkedOpponentSuggestion(Object name) {
+    return '$name está en la app. ¿Vincularlo?';
+  }
+
+  @override
+  String get linkSuggestionYes => 'Vincular';
+
+  @override
+  String get linkSuggestionNo => 'Ahora no';
+
+  @override
+  String get sendForConfirmation => 'Enviar para confirmación';
+
+  @override
+  String linkedMatchSent(Object name) {
+    return '¡Enviado! Se le pedirá a $name que confirme el partido.';
+  }
+
+  @override
+  String get linkedLimitDaily =>
+      'Puedes enviar hasta 2 partidos para confirmación por día. Inténtalo de nuevo mañana.';
+
+  @override
+  String linkedLimitOpponent(Object name) {
+    return 'Ya le enviaste un partido a $name en las últimas 24 horas. Espera su respuesta o inténtalo mañana.';
+  }
+
+  @override
+  String get linkedConfirmTitle => 'Confirmar partido';
+
+  @override
+  String linkedConfirmQuestion(Object name) {
+    return '$name registró este partido contigo. ¿Es correcto?';
+  }
+
+  @override
+  String get linkedConfirmButton => 'Confirmar';
+
+  @override
+  String get linkedRejectButton => 'Rechazar';
+
+  @override
+  String get linkedRejectDialogTitle => '¿Rechazar este partido?';
+
+  @override
+  String get linkedRejectDialogBody =>
+      'Se avisará al otro jugador y el partido no contará.';
+
+  @override
+  String get linkedConfirmedSnack => 'Partido confirmado';
+
+  @override
+  String get linkedRejectedSnack => 'Partido rechazado';
+
+  @override
+  String get linkedNoLongerPending =>
+      'Este partido ya fue respondido o retirado.';
+
+  @override
+  String linkedAutoConfirmOn(Object date) {
+    return 'Se confirma automáticamente el $date';
+  }
+
+  @override
+  String notificationLinkedConfirm(Object name) {
+    return '$name registró un partido contigo — confírmalo';
+  }
+
+  @override
+  String notificationLinkedRejected(Object name) {
+    return '$name rechazó el partido que registraste';
+  }
+
+  @override
+  String get awaitingConfirmationTitle => 'Esperando confirmación';
+
+  @override
+  String get linkedWithdrawButton => 'Retirar';
+
+  @override
+  String get linkedWithdrawDialogTitle => '¿Retirar este partido?';
+
+  @override
+  String get linkedWithdrawDialogBody =>
+      'Se cancelará y no contará. Sigue contando para el límite de 2 de hoy.';
 }

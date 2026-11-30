@@ -678,5 +678,69 @@
   "levelFilterTo": "To",
   "levelFilterClear": "Clear filter",
   "levelFilterHiddenNote": "Players without a level are hidden while this filter is on.",
-  "levelFilterApply": "Apply"
+  "levelFilterApply": "Apply",
+  "linkedMatchNote": "{name} has 2 days to confirm this match; otherwise it confirms automatically.",
+  "@linkedMatchNote": {
+    "placeholders": {
+      "name": {}
+    }
+  },
+  "linkedOpponentSuggestion": "{name} is in the app. Link them?",
+  "@linkedOpponentSuggestion": {
+    "placeholders": {
+      "name": {}
+    }
+  },
+  "linkSuggestionYes": "Link",
+  "linkSuggestionNo": "Not now",
+  "sendForConfirmation": "Send for confirmation",
+  "linkedMatchSent": "Sent! {name} will be asked to confirm the match.",
+  "@linkedMatchSent": {
+    "placeholders": {
+      "name": {}
+    }
+  },
+  "linkedLimitDaily": "You can send up to 2 matches for confirmation per day. Try again tomorrow.",
+  "linkedLimitOpponent": "You already sent {name} a match in the last 24 hours. Wait for their answer or try again tomorrow.",
+  "@linkedLimitOpponent": {
+    "placeholders": {
+      "name": {}
+    }
+  },
+  "linkedConfirmTitle": "Confirm match",
+  "linkedConfirmQuestion": "{name} logged this match with you. Is it correct?",
+  "@linkedConfirmQuestion": {
+    "placeholders": {
+      "name": {}
+    }
+  },
+  "linkedConfirmButton": "Confirm",
+  "linkedRejectButton": "Reject",
+  "linkedRejectDialogTitle": "Reject this match?",
+  "linkedRejectDialogBody": "The other player will be notified and the match won't count.",
+  "linkedConfirmedSnack": "Match confirmed",
+  "linkedRejectedSnack": "Match rejected",
+  "linkedNoLongerPending": "This match was already answered or withdrawn.",
+  "linkedAutoConfirmOn": "Confirms automatically on {date}",
+  "@linkedAutoConfirmOn": {
+    "placeholders": {
+      "date": {}
+    }
+  },
+  "notificationLinkedConfirm": "{name} logged a match with you — confirm it",
+  "@notificationLinkedConfirm": {
+    "placeholders": {
+      "name": {}
+    }
+  },
+  "notificationLinkedRejected": "{name} rejected the match you logged",
+  "@notificationLinkedRejected": {
+    "placeholders": {
+      "name": {}
+    }
+  },
+  "awaitingConfirmationTitle": "Awaiting confirmation",
+  "linkedWithdrawButton": "Withdraw",
+  "linkedWithdrawDialogTitle": "Withdraw this match?",
+  "linkedWithdrawDialogBody": "It will be cancelled and won't count. It still counts toward today's limit of 2."
 }

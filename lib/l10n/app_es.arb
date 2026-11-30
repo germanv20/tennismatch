@@ -678,5 +678,69 @@
   "levelFilterTo": "Hasta",
   "levelFilterClear": "Quitar filtro",
   "levelFilterHiddenNote": "Los jugadores sin nivel se ocultan mientras el filtro está activo.",
-  "levelFilterApply": "Aplicar"
+  "levelFilterApply": "Aplicar",
+  "linkedMatchNote": "{name} tiene 2 días para confirmar este partido; si no responde, se confirma automáticamente.",
+  "@linkedMatchNote": {
+    "placeholders": {
+      "name": {}
+    }
+  },
+  "linkedOpponentSuggestion": "{name} está en la app. ¿Vincularlo?",
+  "@linkedOpponentSuggestion": {
+    "placeholders": {
+      "name": {}
+    }
+  },
+  "linkSuggestionYes": "Vincular",
+  "linkSuggestionNo": "Ahora no",
+  "sendForConfirmation": "Enviar para confirmación",
+  "linkedMatchSent": "¡Enviado! Se le pedirá a {name} que confirme el partido.",
+  "@linkedMatchSent": {
+    "placeholders": {
+      "name": {}
+    }
+  },
+  "linkedLimitDaily": "Puedes enviar hasta 2 partidos para confirmación por día. Inténtalo de nuevo mañana.",
+  "linkedLimitOpponent": "Ya le enviaste un partido a {name} en las últimas 24 horas. Espera su respuesta o inténtalo mañana.",
+  "@linkedLimitOpponent": {
+    "placeholders": {
+      "name": {}
+    }
+  },
+  "linkedConfirmTitle": "Confirmar partido",
+  "linkedConfirmQuestion": "{name} registró este partido contigo. ¿Es correcto?",
+  "@linkedConfirmQuestion": {
+    "placeholders": {
+      "name": {}
+    }
+  },
+  "linkedConfirmButton": "Confirmar",
+  "linkedRejectButton": "Rechazar",
+  "linkedRejectDialogTitle": "¿Rechazar este partido?",
+  "linkedRejectDialogBody": "Se avisará al otro jugador y el partido no contará.",
+  "linkedConfirmedSnack": "Partido confirmado",
+  "linkedRejectedSnack": "Partido rechazado",
+  "linkedNoLongerPending": "Este partido ya fue respondido o retirado.",
+  "linkedAutoConfirmOn": "Se confirma automáticamente el {date}",
+  "@linkedAutoConfirmOn": {
+    "placeholders": {
+      "date": {}
+    }
+  },
+  "notificationLinkedConfirm": "{name} registró un partido contigo — confírmalo",
+  "@notificationLinkedConfirm": {
+    "placeholders": {
+      "name": {}
+    }
+  },
+  "notificationLinkedRejected": "{name} rechazó el partido que registraste",
+  "@notificationLinkedRejected": {
+    "placeholders": {
+      "name": {}
+    }
+  },
+  "awaitingConfirmationTitle": "Esperando confirmación",
+  "linkedWithdrawButton": "Retirar",
+  "linkedWithdrawDialogTitle": "¿Retirar este partido?",
+  "linkedWithdrawDialogBody": "Se cancelará y no contará. Sigue contando para el límite de 2 de hoy."
 }

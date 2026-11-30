@@ -23,6 +23,7 @@ import 'package:sign_in_with_apple/sign_in_with_apple.dart'
 import 'screens/match_detail_screen.dart';
 import 'screens/home_screen.dart';
 import 'screens/match_history_screen.dart';
+import 'screens/linked_match_confirm_screen.dart';
 import 'screens/complete_profile_screen.dart';
 import 'widgets/rate_opponent_dialog.dart';
 
@@ -246,6 +247,21 @@ Future<void> handleNotificationTap(Map<String, dynamic> data) async {
       MaterialPageRoute(builder: (_) => const MatchHistoryScreen()),
       (route) => route.isFirst,
     );
+  } else if (type == 'linked_match_confirm' && matchId != null) {
+    // Someone logged a match with you → read-only confirm/reject screen.
+    navigatorKey.currentState?.push(
+      MaterialPageRoute(
+        builder: (_) => LinkedMatchConfirmScreen(matchId: matchId),
+      ),
+    );
+  } else if (type == 'linked_match_outcome') {
+    // Outcome of a match you sent: it's in History (confirmed) or just a notice.
+    if (data['outcome'] != 'rejected') {
+      navigatorKey.currentState?.pushAndRemoveUntil(
+        MaterialPageRoute(builder: (_) => const MatchHistoryScreen()),
+        (route) => route.isFirst,
+      );
+    }
   } else if (type == 'rate_opponent' && matchId != null) {
     await openRateOpponentDialog(matchId);
   } else if (matchId != null) {
