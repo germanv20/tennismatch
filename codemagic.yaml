@@ -9,7 +9,7 @@ workflows:
       app_store_connect: Codemagic
     environment:
       flutter: 3.35.7
-      xcode: latest
+      xcode: 26.6   # pinned: Xcode 27.2 builds crashed at launch (v1.4.36). Apple requires the iOS 27 SDK only from April 2027.
       cocoapods: default
       groups:
         # Contains CERTIFICATE_PRIVATE_KEY (secure), used to create the
