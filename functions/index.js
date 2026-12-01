@@ -1242,15 +1242,21 @@ exports.deleteMyAccount = onCall(async (request) => {
 //    anti-abuse limits can't be bypassed from the client.
 //
 //    Limits (rolling 24h, tracked in users/{sender}.linkedSubmitLog, a
-//    list only the Admin SDK writes): max LINKED_DAILY_MAX submissions,
-//    max LINKED_PER_OPPONENT_MAX per opponent. Rejected/withdrawn
+//    list only the Admin SDK writes). Entry flags: v = frees the
+//    per-opponent slot (confirmed, rejected, withdrawn), d = frees the
+//    daily slot (confirmed, withdrawn), c = confirmed (feeds the pair cap).
+//    Limits: max LINKED_DAILY_MAX submissions still waiting or rejected,
+//    max LINKED_PER_OPPONENT_MAX pending per opponent, and max
+//    LINKED_PAIR_CONFIRMED_MAX confirmed matches between the same two
+//    players (either direction) in the window. Rejected/withdrawn
 //    submissions are marked void (v: true): they stop counting toward the
 //    per-opponent limit but still count toward the daily one.
 // ─────────────────────────────────────────────────────
 const LINKED_CONFIRM_MS = 2 * 24 * 60 * 60 * 1000;
 const LINKED_REMINDER_BEFORE_MS = 24 * 60 * 60 * 1000;
 const LINKED_WINDOW_MS = 24 * 60 * 60 * 1000;
-const LINKED_DAILY_MAX = 2;
+const LINKED_DAILY_MAX = 5;
+const LINKED_PAIR_CONFIRMED_MAX = 3;
 const LINKED_PER_OPPONENT_MAX = 1;
 const LINKED_MAX_SETS = 9;
 
@@ -1343,13 +1349,25 @@ exports.createLinkedSinglesMatch = onCall(async (request) => {
 
     const log = (senderSnap.data().linkedSubmitLog || [])
         .filter((e) => e && nowMs - e.t < LINKED_WINDOW_MS);
-    if (log.length >= LINKED_DAILY_MAX) {
+    // Daily: only matches still waiting or rejected count (confirmed and
+    // withdrawn ones free the slot).
+    if (log.filter((e) => !e.d).length >= LINKED_DAILY_MAX) {
       throw new HttpsError("resource-exhausted", "daily_limit");
     }
     const sameOpponent =
         log.filter((e) => e.o === opponentUid && !e.v).length;
     if (sameOpponent >= LINKED_PER_OPPONENT_MAX) {
       throw new HttpsError("resource-exhausted", "opponent_limit");
+    }
+    // Pair cap: confirmed matches between these two players in the window,
+    // counting both directions (the other player's log has the reverse).
+    const otherLog = (opponentSnap.data().linkedSubmitLog || [])
+        .filter((e) => e && nowMs - e.t < LINKED_WINDOW_MS);
+    const pairConfirmed =
+        log.filter((e) => e.o === opponentUid && e.c).length +
+        otherLog.filter((e) => e.o === senderUid && e.c).length;
+    if (pairConfirmed >= LINKED_PAIR_CONFIRMED_MAX) {
+      throw new HttpsError("resource-exhausted", "pair_limit");
     }
 
     senderName = senderSnap.data().name || "Player";
@@ -1409,15 +1427,16 @@ exports.createLinkedSinglesMatch = onCall(async (request) => {
 });
 
 /**
- * Marks the sender's log entry for a match as void (rejected/withdrawn).
+ * Updates the sender's log entry for a match with outcome flags.
  * @param {object} tx Firestore transaction.
  * @param {string} senderUid
  * @param {string} matchId
  * @param {object} senderSnap Already-read sender snapshot.
+ * @param {object} flags e.g. {v: true, d: true, c: true}.
  */
-function voidLinkedLogEntry(tx, senderUid, matchId, senderSnap) {
+function voidLinkedLogEntry(tx, senderUid, matchId, senderSnap, flags) {
   const log = (senderSnap.data() || {}).linkedSubmitLog || [];
-  const updated = log.map((e) => e && e.m === matchId ? {...e, v: true} : e);
+  const updated = log.map((e) => e && e.m === matchId ? {...e, ...flags} : e);
   tx.update(db.collection("users").doc(senderUid), {linkedSubmitLog: updated});
 }
 
@@ -1488,8 +1507,8 @@ exports.respondLinkedSinglesMatch = onCall(async (request) => {
     }
 
     if (action === "confirm") {
-      // Confirmed: the opponent accepted, so this no longer counts toward
-      // the per-opponent limit (the daily limit still counts it).
+      // Confirmed: frees the per-opponent and daily slots, and counts
+      // toward the pair cap (c).
       const senderSnap = await tx.get(db.collection("users").doc(senderUid));
       tx.update(matchRef, {
         status: "completed",
@@ -1498,7 +1517,8 @@ exports.respondLinkedSinglesMatch = onCall(async (request) => {
         confirmedBy: uid,
       });
       if (senderSnap.exists) {
-        voidLinkedLogEntry(tx, senderUid, matchId, senderSnap);
+        voidLinkedLogEntry(tx, senderUid, matchId, senderSnap,
+            {v: true, d: true, c: true});
       }
     } else {
       const senderSnap = await tx.get(db.collection("users").doc(senderUid));
@@ -1507,7 +1527,10 @@ exports.respondLinkedSinglesMatch = onCall(async (request) => {
         respondedAt: admin.firestore.FieldValue.serverTimestamp(),
       });
       if (senderSnap.exists) {
-        voidLinkedLogEntry(tx, senderUid, matchId, senderSnap);
+        // Rejected: frees the opponent slot only (still counts for the
+        // daily limit). Withdrawn: frees both.
+        voidLinkedLogEntry(tx, senderUid, matchId, senderSnap,
+            action === "withdraw" ? {v: true, d: true} : {v: true});
       }
     }
   });

@@ -55,6 +55,14 @@ class _MonthlyRecapScreenState extends State<MonthlyRecapScreen> {
     if (_sharing) return;
     setState(() => _sharing = true);
     final messenger = ScaffoldMessenger.of(context);
+    // iOS needs a non-empty anchor rect for the share sheet (mandatory on
+    // iPad, harmless on iPhone). Computed before any await so `context`
+    // isn't used across async gaps.
+    Rect? origin;
+    final box = context.findRenderObject() as RenderBox?;
+    if (box != null && box.hasSize) {
+      origin = box.localToGlobal(Offset.zero) & box.size;
+    }
     try {
       final boundary = _shareKey.currentContext!.findRenderObject()
           as RenderRepaintBoundary;
@@ -65,11 +73,17 @@ class _MonthlyRecapScreenState extends State<MonthlyRecapScreen> {
           '${widget.year}_${widget.month}.png');
       await file.writeAsBytes(data!.buffer.asUint8List());
       await Share.shareXFiles(
-        [XFile(file.path)],
+        [XFile(file.path, mimeType: 'image/png')],
         text: loc.recapShareText(StoreLinks.inviteLinks),
+        sharePositionOrigin: origin,
       );
-    } catch (_) {
-      messenger.showSnackBar(SnackBar(content: Text(loc.recapShareFailed)));
+    } catch (e) {
+      debugPrint('Recap share failed: $e');
+      final detail = e.toString();
+      messenger.showSnackBar(SnackBar(
+        content: Text('${loc.recapShareFailed}\n'
+            '${detail.length > 140 ? detail.substring(0, 140) : detail}'),
+      ));
     } finally {
       if (mounted) setState(() => _sharing = false);
     }

@@ -700,7 +700,7 @@
       "name": {}
     }
   },
-  "linkedLimitDaily": "Puedes enviar hasta 2 partidos para confirmación por día. Inténtalo de nuevo mañana.",
+  "linkedLimitDaily": "Tienes demasiados partidos esperando confirmación o rechazados (máximo 5). Espera las respuestas e inténtalo de nuevo.",
   "linkedLimitOpponent": "Ya le enviaste un partido a {name} en las últimas 24 horas. Espera su respuesta o inténtalo mañana.",
   "@linkedLimitOpponent": {
     "placeholders": {
@@ -742,5 +742,11 @@
   "awaitingConfirmationTitle": "Esperando confirmación",
   "linkedWithdrawButton": "Retirar",
   "linkedWithdrawDialogTitle": "¿Retirar este partido?",
-  "linkedWithdrawDialogBody": "Se cancelará y no contará. Sigue contando para el límite de 2 de hoy."
+  "linkedWithdrawDialogBody": "Se cancelará y no contará.",
+  "linkedLimitPair": "Ya registraste 3 partidos confirmados con {name} en las últimas 24 horas. Inténtalo mañana.",
+  "@linkedLimitPair": {
+    "placeholders": {
+      "name": {}
+    }
+  }
 }

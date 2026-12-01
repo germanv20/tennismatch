@@ -3315,7 +3315,7 @@ abstract class AppLocalizations {
   /// No description provided for @linkedLimitDaily.
   ///
   /// In en, this message translates to:
-  /// **'You can send up to 2 matches for confirmation per day. Try again tomorrow.'**
+  /// **'You have too many matches waiting for confirmation or rejected (up to 5). Wait for answers and try again.'**
   String get linkedLimitDaily;
 
   /// No description provided for @linkedLimitOpponent.
@@ -3417,8 +3417,14 @@ abstract class AppLocalizations {
   /// No description provided for @linkedWithdrawDialogBody.
   ///
   /// In en, this message translates to:
-  /// **'It will be cancelled and won\'t count. It still counts toward today\'s limit of 2.'**
+  /// **'It will be cancelled and won\'t count.'**
   String get linkedWithdrawDialogBody;
+
+  /// No description provided for @linkedLimitPair.
+  ///
+  /// In en, this message translates to:
+  /// **'You\'ve already logged 3 confirmed matches with {name} in the last 24 hours. Try again tomorrow.'**
+  String linkedLimitPair(Object name);
 }
 
 class _AppLocalizationsDelegate

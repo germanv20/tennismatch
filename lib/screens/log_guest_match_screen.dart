@@ -832,6 +832,8 @@ class _LogGuestMatchScreenState extends State<LogGuestMatchScreen> {
         showError(loc.linkedLimitDaily);
       } else if (e.message == 'opponent_limit') {
         showError(loc.linkedLimitOpponent(opponentName));
+      } else if (e.message == 'pair_limit') {
+        showError(loc.linkedLimitPair(opponentName));
       } else {
         debugPrint('createLinkedSinglesMatch failed: ${e.code} ${e.message}');
         showError(loc.failedToSaveGuestMatch);

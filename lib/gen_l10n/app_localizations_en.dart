@@ -1865,7 +1865,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get linkedLimitDaily =>
-      'You can send up to 2 matches for confirmation per day. Try again tomorrow.';
+      'You have too many matches waiting for confirmation or rejected (up to 5). Wait for answers and try again.';
 
   @override
   String linkedLimitOpponent(Object name) {
@@ -1929,5 +1929,10 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get linkedWithdrawDialogBody =>
-      'It will be cancelled and won\'t count. It still counts toward today\'s limit of 2.';
+      'It will be cancelled and won\'t count.';
+
+  @override
+  String linkedLimitPair(Object name) {
+    return 'You\'ve already logged 3 confirmed matches with $name in the last 24 hours. Try again tomorrow.';
+  }
 }

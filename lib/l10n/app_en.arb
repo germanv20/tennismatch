@@ -700,7 +700,7 @@
       "name": {}
     }
   },
-  "linkedLimitDaily": "You can send up to 2 matches for confirmation per day. Try again tomorrow.",
+  "linkedLimitDaily": "You have too many matches waiting for confirmation or rejected (up to 5). Wait for answers and try again.",
   "linkedLimitOpponent": "You already sent {name} a match in the last 24 hours. Wait for their answer or try again tomorrow.",
   "@linkedLimitOpponent": {
     "placeholders": {
@@ -742,5 +742,11 @@
   "awaitingConfirmationTitle": "Awaiting confirmation",
   "linkedWithdrawButton": "Withdraw",
   "linkedWithdrawDialogTitle": "Withdraw this match?",
-  "linkedWithdrawDialogBody": "It will be cancelled and won't count. It still counts toward today's limit of 2."
+  "linkedWithdrawDialogBody": "It will be cancelled and won't count.",
+  "linkedLimitPair": "You've already logged 3 confirmed matches with {name} in the last 24 hours. Try again tomorrow.",
+  "@linkedLimitPair": {
+    "placeholders": {
+      "name": {}
+    }
+  }
 }

@@ -1886,7 +1886,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get linkedLimitDaily =>
-      'Puedes enviar hasta 2 partidos para confirmación por día. Inténtalo de nuevo mañana.';
+      'Tienes demasiados partidos esperando confirmación o rechazados (máximo 5). Espera las respuestas e inténtalo de nuevo.';
 
   @override
   String linkedLimitOpponent(Object name) {
@@ -1949,6 +1949,10 @@ class AppLocalizationsEs extends AppLocalizations {
   String get linkedWithdrawDialogTitle => '¿Retirar este partido?';
 
   @override
-  String get linkedWithdrawDialogBody =>
-      'Se cancelará y no contará. Sigue contando para el límite de 2 de hoy.';
+  String get linkedWithdrawDialogBody => 'Se cancelará y no contará.';
+
+  @override
+  String linkedLimitPair(Object name) {
+    return 'Ya registraste 3 partidos confirmados con $name en las últimas 24 horas. Inténtalo mañana.';
+  }
 }
