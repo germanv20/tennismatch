@@ -1955,4 +1955,89 @@ class AppLocalizationsEs extends AppLocalizations {
   String linkedLimitPair(Object name) {
     return 'Ya registraste 3 partidos confirmados con $name en las últimas 24 horas. Inténtalo mañana.';
   }
+
+  @override
+  String get appTourMenu => 'Tour de la app';
+
+  @override
+  String get tourSkip => 'Omitir';
+
+  @override
+  String get tourBack => 'Atrás';
+
+  @override
+  String get tourNext => 'Siguiente';
+
+  @override
+  String get tourWelcomeTitle => '¡Bienvenido a Tennis Match!';
+
+  @override
+  String get tourWelcomeBody =>
+      'Un recorrido rápido (como un minuto) para mostrarte la app. Puedes omitirlo en cualquier momento.';
+
+  @override
+  String get tourProfileTitle => 'Tu perfil';
+
+  @override
+  String get tourProfileBody =>
+      'Define aquí tu nivel y tu disponibilidad para que otros jugadores te encuentren. Toca la tarjeta para editarlos.';
+
+  @override
+  String get tourLogTitle => 'Registrar partido';
+
+  @override
+  String get tourLogBody =>
+      'Registra aquí tus resultados de sencillos o dobles, incluso contra jugadores que aún no están en la app.';
+
+  @override
+  String get tourFindTitle => 'Buscar jugadores';
+
+  @override
+  String get tourFindBody =>
+      'Busca jugadores en tu ciudad, filtra por nivel y envía una solicitud de partido.';
+
+  @override
+  String get tourRequestsTitle => 'Solicitudes de partido';
+
+  @override
+  String get tourRequestsBody =>
+      'Acepta o rechaza solicitudes aquí. La campana de arriba te avisa cuando hay novedades.';
+
+  @override
+  String get tourScheduledTitle => 'Mis partidos programados';
+
+  @override
+  String get tourScheduledBody =>
+      'Los partidos acordados están aquí. Chatea con tu rival y registra el resultado después de jugar.';
+
+  @override
+  String get tourActivityTitle => 'Mi actividad';
+
+  @override
+  String get tourActivityBody =>
+      'Tu historial de partidos, estadísticas y logros.';
+
+  @override
+  String get tourRankingTitle => 'Ranking';
+
+  @override
+  String get tourRankingBody =>
+      'La clasificación de tu ciudad. Aparecerás después de jugar 5 partidos válidos para el ranking contra jugadores registrados en la app.';
+
+  @override
+  String get tourMenuTitle => 'Menú';
+
+  @override
+  String get tourMenuBody =>
+      'Aquí están tu perfil, comentarios, Acerca de y Cerrar sesión. Puedes repetir este recorrido desde este menú cuando quieras.';
+
+  @override
+  String get tourFinalTitle => '¡Todo listo!';
+
+  @override
+  String get tourFinalBody =>
+      'Encuentra un jugador cerca de ti y juega tu primer partido.';
+
+  @override
+  String get tourFinalButton => 'Ve a buscar tu primer Tennis Match';
 }

@@ -30,6 +30,7 @@ import 'log_doubles_match_screen.dart'; // NEW
 import 'ranking_screen.dart';
 import 'match_requests_screen.dart';
 import '../widgets/home_card.dart';
+import '../widgets/app_tour.dart';
 import '../widgets/recent_activity_card.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:tennismatch/gen_l10n/app_localizations.dart';
@@ -138,6 +139,123 @@ class _HomeScreenState extends State<HomeScreen> {
   late final Stream<QuerySnapshot> _rejectedStream;
   final GlobalKey _profileCardKey = GlobalKey();
   OverlayEntry? _tipEntry;
+
+  // ── App tour (Batch E) ──
+  final ScrollController _scrollController = ScrollController();
+  final GlobalKey _logTileKey = GlobalKey();
+  final GlobalKey _findTileKey = GlobalKey();
+  final GlobalKey _requestsTileKey = GlobalKey();
+  final GlobalKey _scheduledTileKey = GlobalKey();
+  final GlobalKey _activityTileKey = GlobalKey();
+  final GlobalKey _rankingTileKey = GlobalKey();
+  final GlobalKey _menuKey = GlobalKey();
+  OverlayEntry? _tourEntry;
+
+  String get _tourSeenKey => 'app_tour_seen_${widget.currentUser.uid}';
+
+  /// Accounts created in the last 2 days count as new (existing users only
+  /// get the replay option in the ⋮ menu).
+  bool get _isNewUser {
+    final created = widget.userData['createdAt'];
+    if (created is! Timestamp) return false;
+    return DateTime.now().difference(created.toDate()).inHours < 48;
+  }
+
+  /// Auto-starts the tour once for new users; everyone else keeps the older
+  /// one-time profile-card tip.
+  Future<void> _startupOverlays() async {
+    final prefs = await SharedPreferences.getInstance();
+    if (prefs.getBool(_tourSeenKey) != true && _isNewUser) {
+      await Future.delayed(const Duration(milliseconds: 900));
+      if (!mounted || ModalRoute.of(context)?.isCurrent != true) return;
+      _startTour();
+      return;
+    }
+    await _maybeShowProfileCardTip();
+  }
+
+  void _startTour() {
+    if (_tourEntry != null || !mounted) return;
+    _dismissTip();
+    final loc = AppLocalizations.of(context)!;
+    if (_scrollController.hasClients) _scrollController.jumpTo(0);
+    final steps = [
+      AppTourStep(
+        icon: Icons.waving_hand_outlined,
+        title: loc.tourWelcomeTitle,
+        body: loc.tourWelcomeBody,
+      ),
+      AppTourStep(
+        targetKey: _profileCardKey,
+        icon: Icons.person_outline,
+        title: loc.tourProfileTitle,
+        body: loc.tourProfileBody,
+      ),
+      AppTourStep(
+        targetKey: _logTileKey,
+        icon: Icons.assignment,
+        title: loc.tourLogTitle,
+        body: loc.tourLogBody,
+      ),
+      AppTourStep(
+        targetKey: _findTileKey,
+        icon: Icons.sports_tennis,
+        title: loc.tourFindTitle,
+        body: loc.tourFindBody,
+      ),
+      AppTourStep(
+        targetKey: _requestsTileKey,
+        extraKeys: [_bellKey],
+        icon: Icons.swap_horiz,
+        title: loc.tourRequestsTitle,
+        body: loc.tourRequestsBody,
+      ),
+      AppTourStep(
+        targetKey: _scheduledTileKey,
+        icon: Icons.calendar_today,
+        title: loc.tourScheduledTitle,
+        body: loc.tourScheduledBody,
+      ),
+      AppTourStep(
+        targetKey: _activityTileKey,
+        icon: Icons.insights,
+        title: loc.tourActivityTitle,
+        body: loc.tourActivityBody,
+      ),
+      AppTourStep(
+        targetKey: _rankingTileKey,
+        icon: Icons.emoji_events,
+        title: loc.tourRankingTitle,
+        body: loc.tourRankingBody,
+      ),
+      AppTourStep(
+        targetKey: _menuKey,
+        icon: Icons.more_vert,
+        title: loc.tourMenuTitle,
+        body: loc.tourMenuBody,
+      ),
+      AppTourStep(
+        icon: Icons.emoji_events_outlined,
+        title: loc.tourFinalTitle,
+        body: loc.tourFinalBody,
+        primaryLabel: loc.tourFinalButton,
+      ),
+    ];
+    _tourEntry = showAppTour(
+      context,
+      steps: steps,
+      onClosed: (completed) {
+        _tourEntry = null;
+        SharedPreferences.getInstance().then((p) {
+          p.setBool(_tourSeenKey, true);
+          p.setBool(_tipSeenKey, true);
+        });
+        // Finishing (or skipping) just closes the tour and leaves the user on
+        // Home — landing a brand-new user on an empty Find Players list in a
+        // city with few players would be a bad first impression.
+      },
+    );
+  }
 
   /// Tapping the profile card opens Edit Profile (level, availability, etc.).
   void _openEditProfile() {
@@ -263,13 +381,16 @@ class _HomeScreenState extends State<HomeScreen> {
         .snapshots();
     _loadSeenLinked();
     WidgetsBinding.instance
-        .addPostFrameCallback((_) => _maybeShowProfileCardTip());
+        .addPostFrameCallback((_) => _startupOverlays());
   }
 
   @override
   void dispose() {
     _tipEntry?.remove();
     _tipEntry = null;
+    _tourEntry?.remove();
+    _tourEntry = null;
+    _scrollController.dispose();
     super.dispose();
   }
 
@@ -1552,6 +1673,7 @@ class _HomeScreenState extends State<HomeScreen> {
           // Same destinations/behavior as before, just reached from the
           // overflow menu instead of a dedicated icon.
           PopupMenuButton<String>(
+            key: _menuKey,
             icon: const Icon(Icons.more_vert),
             tooltip: MaterialLocalizations.of(context).showMenuTooltip,
             onSelected: (value) async {
@@ -1566,6 +1688,11 @@ class _HomeScreenState extends State<HomeScreen> {
                   break;
                 case 'feedback':
                   openFeedbackForm(context);
+                  break;
+                case 'tour':
+                  // Let the popup menu finish closing first.
+                  Future.delayed(
+                      const Duration(milliseconds: 250), _startTour);
                   break;
                 case 'about':
                   Navigator.push(
@@ -1617,6 +1744,14 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
               ),
               PopupMenuItem(
+                value: 'tour',
+                child: ListTile(
+                  leading: const Icon(Icons.help_outline),
+                  title: Text(loc.appTourMenu),
+                  contentPadding: EdgeInsets.zero,
+                ),
+              ),
+              PopupMenuItem(
                 value: 'about',
                 child: ListTile(
                   leading: const Icon(Icons.info_outline),
@@ -1638,11 +1773,12 @@ class _HomeScreenState extends State<HomeScreen> {
       ),
       body: SafeArea(
         child: SingleChildScrollView(
+          controller: _scrollController,
           child: Padding(
             padding: const EdgeInsets.all(16),
             child: Column(
               children: [
- 
+
                 buildProfileCard(loc),
 
                 const SizedBox(height: spaceM),
@@ -1680,6 +1816,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     // the Home grid (see CLAUDE.md). Both destination
                     // screens/snackbars below are unchanged.
                     AspectRatio(
+                      key: _logTileKey,
                       aspectRatio: 1,
                       child: HomeCard(
                         title: loc.logMatchTile,
@@ -1689,6 +1826,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     ),
 
                     AspectRatio(
+                      key: _findTileKey,
                       aspectRatio: 1,
                       child: HomeCard(
                         title: loc.findPlayers,
@@ -1732,6 +1870,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                 outgoingOverrideCount ??
                                     firestoreOutgoingCount;
                             return AspectRatio(
+                              key: _requestsTileKey,
                               aspectRatio: 1,
                               child: NotificationBadge(
                                 count: incomingCount + displayOutgoingCount,
@@ -1770,6 +1909,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       builder: (context, snapshot) {
                         final count = snapshot.data ?? 0;
                         return AspectRatio(
+                          key: _scheduledTileKey,
                           aspectRatio: 1,
                           child: NotificationBadge(
                             count: count,
@@ -1806,6 +1946,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       builder: (context, snapshot) {
                         final count = snapshot.data ?? 0;
                         return AspectRatio(
+                          key: _activityTileKey,
                           aspectRatio: 1,
                           child: NotificationBadge(
                             count: count,
@@ -1822,6 +1963,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
                     // ── Ranking card — Phase 3, city-scoped Elo leaderboard ──
                     AspectRatio(
+                      key: _rankingTileKey,
                       aspectRatio: 1,
                       child: HomeCard(
                         title: loc.rankingTitle,

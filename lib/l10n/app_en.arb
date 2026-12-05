@@ -748,5 +748,30 @@
     "placeholders": {
       "name": {}
     }
-  }
+  },
+  "appTourMenu": "App tour",
+  "tourSkip": "Skip",
+  "tourBack": "Back",
+  "tourNext": "Next",
+  "tourWelcomeTitle": "Welcome to Tennis Match!",
+  "tourWelcomeBody": "A quick tour (about a minute) to show you around. You can skip it at any time.",
+  "tourProfileTitle": "Your profile",
+  "tourProfileBody": "Set your level and availability here so other players can find you. Tap the card to edit them.",
+  "tourLogTitle": "Log Match",
+  "tourLogBody": "Record your singles or doubles results here, even against players who aren't in the app yet.",
+  "tourFindTitle": "Find Players",
+  "tourFindBody": "Search for players in your city, filter by level and send a match request.",
+  "tourRequestsTitle": "Match Requests",
+  "tourRequestsBody": "Accept or reject requests here. The bell at the top lets you know when something new happens.",
+  "tourScheduledTitle": "My Scheduled Matches",
+  "tourScheduledBody": "Matches you've agreed on live here. Chat with your opponent and log the result after you play.",
+  "tourActivityTitle": "My Activity",
+  "tourActivityBody": "Your match history, stats and achievements.",
+  "tourRankingTitle": "Ranking",
+  "tourRankingBody": "The leaderboard for your city. You'll appear after playing 5 ranked matches against players registered in the app.",
+  "tourMenuTitle": "Menu",
+  "tourMenuBody": "Your profile, feedback, About and Sign out are here. You can replay this tour from this menu at any time.",
+  "tourFinalTitle": "You're all set!",
+  "tourFinalBody": "Find a player near you and play your first match.",
+  "tourFinalButton": "Go find your first Tennis Match"
 }

@@ -3425,6 +3425,156 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'You\'ve already logged 3 confirmed matches with {name} in the last 24 hours. Try again tomorrow.'**
   String linkedLimitPair(Object name);
+
+  /// No description provided for @appTourMenu.
+  ///
+  /// In en, this message translates to:
+  /// **'App tour'**
+  String get appTourMenu;
+
+  /// No description provided for @tourSkip.
+  ///
+  /// In en, this message translates to:
+  /// **'Skip'**
+  String get tourSkip;
+
+  /// No description provided for @tourBack.
+  ///
+  /// In en, this message translates to:
+  /// **'Back'**
+  String get tourBack;
+
+  /// No description provided for @tourNext.
+  ///
+  /// In en, this message translates to:
+  /// **'Next'**
+  String get tourNext;
+
+  /// No description provided for @tourWelcomeTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Welcome to Tennis Match!'**
+  String get tourWelcomeTitle;
+
+  /// No description provided for @tourWelcomeBody.
+  ///
+  /// In en, this message translates to:
+  /// **'A quick tour (about a minute) to show you around. You can skip it at any time.'**
+  String get tourWelcomeBody;
+
+  /// No description provided for @tourProfileTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Your profile'**
+  String get tourProfileTitle;
+
+  /// No description provided for @tourProfileBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Set your level and availability here so other players can find you. Tap the card to edit them.'**
+  String get tourProfileBody;
+
+  /// No description provided for @tourLogTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Log Match'**
+  String get tourLogTitle;
+
+  /// No description provided for @tourLogBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Record your singles or doubles results here, even against players who aren\'t in the app yet.'**
+  String get tourLogBody;
+
+  /// No description provided for @tourFindTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Find Players'**
+  String get tourFindTitle;
+
+  /// No description provided for @tourFindBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Search for players in your city, filter by level and send a match request.'**
+  String get tourFindBody;
+
+  /// No description provided for @tourRequestsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Match Requests'**
+  String get tourRequestsTitle;
+
+  /// No description provided for @tourRequestsBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Accept or reject requests here. The bell at the top lets you know when something new happens.'**
+  String get tourRequestsBody;
+
+  /// No description provided for @tourScheduledTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'My Scheduled Matches'**
+  String get tourScheduledTitle;
+
+  /// No description provided for @tourScheduledBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Matches you\'ve agreed on live here. Chat with your opponent and log the result after you play.'**
+  String get tourScheduledBody;
+
+  /// No description provided for @tourActivityTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'My Activity'**
+  String get tourActivityTitle;
+
+  /// No description provided for @tourActivityBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Your match history, stats and achievements.'**
+  String get tourActivityBody;
+
+  /// No description provided for @tourRankingTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Ranking'**
+  String get tourRankingTitle;
+
+  /// No description provided for @tourRankingBody.
+  ///
+  /// In en, this message translates to:
+  /// **'The leaderboard for your city. You\'ll appear after playing 5 ranked matches against players registered in the app.'**
+  String get tourRankingBody;
+
+  /// No description provided for @tourMenuTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Menu'**
+  String get tourMenuTitle;
+
+  /// No description provided for @tourMenuBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Your profile, feedback, About and Sign out are here. You can replay this tour from this menu at any time.'**
+  String get tourMenuBody;
+
+  /// No description provided for @tourFinalTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'You\'re all set!'**
+  String get tourFinalTitle;
+
+  /// No description provided for @tourFinalBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Find a player near you and play your first match.'**
+  String get tourFinalBody;
+
+  /// No description provided for @tourFinalButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Go find your first Tennis Match'**
+  String get tourFinalButton;
 }
 
 class _AppLocalizationsDelegate

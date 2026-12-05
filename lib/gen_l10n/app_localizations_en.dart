@@ -1935,4 +1935,88 @@ class AppLocalizationsEn extends AppLocalizations {
   String linkedLimitPair(Object name) {
     return 'You\'ve already logged 3 confirmed matches with $name in the last 24 hours. Try again tomorrow.';
   }
+
+  @override
+  String get appTourMenu => 'App tour';
+
+  @override
+  String get tourSkip => 'Skip';
+
+  @override
+  String get tourBack => 'Back';
+
+  @override
+  String get tourNext => 'Next';
+
+  @override
+  String get tourWelcomeTitle => 'Welcome to Tennis Match!';
+
+  @override
+  String get tourWelcomeBody =>
+      'A quick tour (about a minute) to show you around. You can skip it at any time.';
+
+  @override
+  String get tourProfileTitle => 'Your profile';
+
+  @override
+  String get tourProfileBody =>
+      'Set your level and availability here so other players can find you. Tap the card to edit them.';
+
+  @override
+  String get tourLogTitle => 'Log Match';
+
+  @override
+  String get tourLogBody =>
+      'Record your singles or doubles results here, even against players who aren\'t in the app yet.';
+
+  @override
+  String get tourFindTitle => 'Find Players';
+
+  @override
+  String get tourFindBody =>
+      'Search for players in your city, filter by level and send a match request.';
+
+  @override
+  String get tourRequestsTitle => 'Match Requests';
+
+  @override
+  String get tourRequestsBody =>
+      'Accept or reject requests here. The bell at the top lets you know when something new happens.';
+
+  @override
+  String get tourScheduledTitle => 'My Scheduled Matches';
+
+  @override
+  String get tourScheduledBody =>
+      'Matches you\'ve agreed on live here. Chat with your opponent and log the result after you play.';
+
+  @override
+  String get tourActivityTitle => 'My Activity';
+
+  @override
+  String get tourActivityBody => 'Your match history, stats and achievements.';
+
+  @override
+  String get tourRankingTitle => 'Ranking';
+
+  @override
+  String get tourRankingBody =>
+      'The leaderboard for your city. You\'ll appear after playing 5 ranked matches against players registered in the app.';
+
+  @override
+  String get tourMenuTitle => 'Menu';
+
+  @override
+  String get tourMenuBody =>
+      'Your profile, feedback, About and Sign out are here. You can replay this tour from this menu at any time.';
+
+  @override
+  String get tourFinalTitle => 'You\'re all set!';
+
+  @override
+  String get tourFinalBody =>
+      'Find a player near you and play your first match.';
+
+  @override
+  String get tourFinalButton => 'Go find your first Tennis Match';
 }
