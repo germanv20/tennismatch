@@ -3,6 +3,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:tennismatch/gen_l10n/app_localizations.dart';
 import '../utils/city_activity_utils.dart';
+import '../utils/name_utils.dart';
 import '../screens/recent_activity_screen.dart';
 
 /// Rappi-style teaser: a wide home-screen card showing the single most
@@ -111,17 +112,20 @@ class _CardShell extends StatelessWidget {
 
   String _headline() {
     if (latest == null) return loc.recentActivityCardSubtitle;
-    if (latest!.isTie) {
-      return loc.recentActivityTieLine(
-          latest!.player1Label, latest!.player2Label);
-    }
     final isDoubles = latest!.type == 'doubles_guest';
-    final winner = latest!.player1Won
-        ? latest!.player1Label
-        : latest!.player2Label;
-    final loser = latest!.player1Won
-        ? latest!.player2Label
-        : latest!.player1Label;
+    // Same display rules as the full Recent Activity screen: title-case,
+    // and for doubles only, first name + first surname.
+    final p1 = formatNameDisplay(isDoubles
+        ? shortenTeamLabel(latest!.player1Label)
+        : latest!.player1Label);
+    final p2 = formatNameDisplay(isDoubles
+        ? shortenTeamLabel(latest!.player2Label)
+        : latest!.player2Label);
+    if (latest!.isTie) {
+      return loc.recentActivityTieLine(p1, p2);
+    }
+    final winner = latest!.player1Won ? p1 : p2;
+    final loser = latest!.player1Won ? p2 : p1;
     return isDoubles
         ? loc.recentActivityWinnerLineDoubles(winner, loser)
         : loc.recentActivityWinnerLine(winner, loser);
