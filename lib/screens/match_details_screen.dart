@@ -5,6 +5,7 @@ import 'package:tennismatch/gen_l10n/app_localizations.dart';
 import 'package:tennismatch/services/h2h_service.dart';
 import '../widgets/rate_opponent_dialog.dart';
 import '../widgets/play_again_button.dart';
+import '../utils/deletion_request_utils.dart';
 import '../utils/h2h_utils.dart';
 import '../utils/scoring_mode_utils.dart';
 
@@ -253,7 +254,8 @@ class _MatchDetailsScreenState extends State<MatchDetailsScreen> {
           }
 
           final data = snapshot.data!.data() as Map<String, dynamic>? ?? {};
-          final deletionRequest = data['deletionRequest'] as Map<String, dynamic>?;
+          // A pending request unanswered for 3 days behaves as no request.
+          final deletionRequest = activeDeletionRequest(data['deletionRequest']);
           final currentUid = FirebaseAuth.instance.currentUser!.uid;
 
           if (!hasMarkedSeen &&

@@ -58,6 +58,17 @@ const strings = {
     linkedRejectedTitle: "🎾 Partido rechazado",
     linkedRejectedBody: (name) =>
       `${name} rechazó el partido que registraste.`,
+    deletionRequestTitle: "🗑️ Solicitud para eliminar un partido",
+    deletionRequestBody: (name) =>
+      `${name} pidió eliminar el partido que jugaron. Revísalo y acepta o rechaza.`,
+    deletionResultTitle: "🗑️ Respuesta a tu solicitud",
+    deletionAcceptedBody: (name) =>
+      `${name} aceptó eliminar el partido. Ya puedes borrarlo.`,
+    deletionRejectedBody: (name) =>
+      `${name} rechazó eliminar el partido.`,
+    levelUpdateTitle: "🎾 Elige tu nuevo nivel",
+    levelUpdateBody:
+      "Los niveles ahora son más precisos. Elige el tuyo para encontrar rivales parecidos a ti.",
   },
   en: {
     matchRequestTitle: "🎾 New Match Request",
@@ -99,6 +110,17 @@ const strings = {
     linkedRejectedTitle: "🎾 Match rejected",
     linkedRejectedBody: (name) =>
       `${name} rejected the match you logged.`,
+    deletionRequestTitle: "🗑️ Request to delete a match",
+    deletionRequestBody: (name) =>
+      `${name} asked to delete the match you played together. Review it and accept or reject.`,
+    deletionResultTitle: "🗑️ Answer to your request",
+    deletionAcceptedBody: (name) =>
+      `${name} accepted deleting the match. You can now delete it.`,
+    deletionRejectedBody: (name) =>
+      `${name} rejected deleting the match.`,
+    levelUpdateTitle: "🎾 Choose your new level",
+    levelUpdateBody:
+      "Levels are now more accurate. Pick yours to find players like you.",
   },
 };
 
@@ -976,6 +998,14 @@ async function applyEloRatings(match) {
   // pull off, since a fake tiebreak is quicker to fabricate than fake sets.
   if (match.result && match.result.scoringMode === "tiebreakOnly") return;
 
+  // Since v1.4.39 only Official and Pro-Set matches feed the ranking: Short
+  // Set, Open (free scoring) and Tie-break-only are too easy to fabricate or
+  // too noisy a sample of skill. A match with no recorded format is Official.
+  // Those matches still count toward matchesPlayed/wins/losses. Only applies
+  // from now on: existing ratings are not recalculated.
+  const eloMode = (match.result && match.result.scoringMode) || "official";
+  if (eloMode !== "official" && eloMode !== "proSet") return;
+
   const players = (match.players || [])
       .filter((uid) => uid && uid !== "guest");
   if (players.length !== 2) return;
@@ -1615,3 +1645,148 @@ exports.onLinkedMatchAutoConfirm = onSchedule("every 60 minutes", async () => {
     }
   }
 });
+
+// ─────────────────────────────────────────────────────
+// DELETION REQUESTS — PUSH (Batch F)
+// Pushes the other player when someone asks to delete a completed regular
+// match, and the requester when it is accepted/rejected. A pending request
+// that nobody answers expires on the client after 3 days (see
+// lib/utils/deletion_request_utils.dart); nothing server-side depends on it.
+// ─────────────────────────────────────────────────────
+
+/**
+ * Milliseconds of a Firestore Timestamp, or null.
+ * @param {object} ts A Firestore Timestamp (or anything else).
+ * @return {?number} Milliseconds since epoch.
+ */
+function tsMillis(ts) {
+  return ts && typeof ts.toMillis === "function" ? ts.toMillis() : null;
+}
+
+/**
+ * Reads a user's display name and locale.
+ * @param {string} uid The user id.
+ * @return {Promise<{name: string, locale: string}>} Name and locale.
+ */
+async function getNameAndLocale(uid) {
+  const snap = await db.collection("users").doc(uid).get();
+  const d = snap.exists ? snap.data() : {};
+  return {name: d.name || "", locale: d.locale || "en"};
+}
+
+exports.onDeletionRequestChanged = onDocumentUpdated(
+    "matches/{matchId}",
+    async (event) => {
+      const before = event.data.before.data();
+      const after = event.data.after.data();
+      if (!before || !after) return;
+      if ((after.type || "regular") !== "regular") return;
+
+      const bd = before.deletionRequest || null;
+      const ad = after.deletionRequest || null;
+      if (!ad) return;
+      const matchId = event.params.matchId;
+
+      const isNewRequest = ad.status === "pending" && (
+        !bd || bd.status !== "pending" ||
+        tsMillis(bd.createdAt) !== tsMillis(ad.createdAt)
+      );
+
+      if (isNewRequest) {
+        const requester = ad.requestedBy;
+        if (!requester) return;
+        const {name} = await getNameAndLocale(requester);
+        const recipients = (after.players || [])
+            .filter((u) => u && u !== "guest" && u !== requester);
+        for (const uid of recipients) {
+          const {locale} = await getNameAndLocale(uid);
+          const t = getStrings(locale);
+          await sendPushToUser(uid, {
+            notification: {
+              title: t.deletionRequestTitle,
+              body: t.deletionRequestBody(name || "Your opponent"),
+            },
+            android: {notification: {channelId: "default"}},
+            data: {type: "deletion_request", matchId},
+          });
+        }
+        return;
+      }
+
+      const answered = bd && bd.status === "pending" &&
+        (ad.status === "accepted" || ad.status === "rejected");
+      if (answered && ad.requestedBy) {
+        const {name} = ad.resolvedBy ?
+          await getNameAndLocale(ad.resolvedBy) : {name: ""};
+        const {locale} = await getNameAndLocale(ad.requestedBy);
+        const t = getStrings(locale);
+        const who = name || "Your opponent";
+        await sendPushToUser(ad.requestedBy, {
+          notification: {
+            title: t.deletionResultTitle,
+            body: ad.status === "accepted" ?
+              t.deletionAcceptedBody(who) : t.deletionRejectedBody(who),
+          },
+          android: {notification: {channelId: "default"}},
+          data: {type: "deletion_result", matchId},
+        });
+      }
+    },
+);
+
+// ─────────────────────────────────────────────────────
+// LEVEL UPDATE REMINDER (Batch F)
+// Existing users who haven't picked a level in the new system for their
+// country (Colombian categories / NTRP) get one push a week until they do.
+// Runs daily at 18:00 Bogotá; the last send is stored in the admin-only
+// `levelPushSentAt` field (not in the client-writable rules allowlist).
+// Mirrors SkillLevelPrompt.needsChoice on the client.
+// ─────────────────────────────────────────────────────
+const LEVEL_PUSH_INTERVAL_MS = 7 * 24 * 60 * 60 * 1000 - 60 * 60 * 1000;
+
+/**
+ * True when the user has no level in the system of their country.
+ * @param {object} d The user document data.
+ * @return {boolean} Whether the user still has to choose a level.
+ */
+function needsLevelChoice(d) {
+  const system = String(d.countryCode || "").toUpperCase() === "CO" ?
+    "co" : "ntrp";
+  const hasLevel = (d.levelSystem === "co" || d.levelSystem === "ntrp") &&
+    typeof d.levelValue === "number";
+  return !hasLevel || d.levelSystem !== system;
+}
+
+exports.onLevelUpdateReminder = onSchedule(
+    {schedule: "0 18 * * *", timeZone: "America/Bogota"},
+    async () => {
+      const now = Date.now();
+      const snap = await db.collection("users").get();
+      let sent = 0;
+      for (const doc of snap.docs) {
+        const d = doc.data();
+        // Profile not finished yet → they will pick a level there.
+        if (!d.tennisLevel) continue;
+        if (!needsLevelChoice(d)) continue;
+        if (Object.keys(d.fcmTokens || {}).length === 0) continue;
+        const last = tsMillis(d.levelPushSentAt);
+        if (last && now - last < LEVEL_PUSH_INTERVAL_MS) continue;
+
+        const t = getStrings(d.locale || "en");
+        try {
+          await sendPushToUser(doc.id, {
+            notification: {title: t.levelUpdateTitle, body: t.levelUpdateBody},
+            android: {notification: {channelId: "default"}},
+            data: {type: "level_update"},
+          });
+          await doc.ref.update({
+            levelPushSentAt: admin.firestore.FieldValue.serverTimestamp(),
+          });
+          sent++;
+        } catch (e) {
+          console.log("Level push failed for", doc.id, e);
+        }
+      }
+      console.log(`Level update reminders sent: ${sent}`);
+    },
+);

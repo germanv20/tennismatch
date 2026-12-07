@@ -23,9 +23,12 @@ import 'package:sign_in_with_apple/sign_in_with_apple.dart'
 import 'screens/match_detail_screen.dart';
 import 'screens/home_screen.dart';
 import 'screens/match_history_screen.dart';
+import 'screens/edit_profile_screen.dart';
 import 'screens/linked_match_confirm_screen.dart';
+import 'utils/open_match_details.dart';
 import 'screens/complete_profile_screen.dart';
 import 'widgets/rate_opponent_dialog.dart';
+import 'widgets/app_update_gate.dart';
 
 
 final GlobalKey<NavigatorState> navigatorKey =
@@ -122,6 +125,10 @@ class MyApp extends StatelessWidget {
       },
 
       navigatorKey: navigatorKey,
+
+      // Forced-update check (Play immediate update / App Store redirect).
+      builder: (context, child) =>
+          AppUpdateGate(child: child ?? const SizedBox.shrink()),
 
       // Apply the selected tennis theme
       theme: tennisTheme.toThemeData().copyWith(
@@ -261,6 +268,27 @@ Future<void> handleNotificationTap(Map<String, dynamic> data) async {
         MaterialPageRoute(builder: (_) => const MatchHistoryScreen()),
         (route) => route.isFirst,
       );
+    }
+  } else if ((type == 'deletion_request' || type == 'deletion_result') &&
+      matchId != null) {
+    // Other player asked to delete a match (or answered my request) → Match
+    // Details, where the accept/reject (or the result) lives.
+    final nav = navigatorKey.currentState;
+    if (nav != null) await openMatchDetailsById(nav, matchId);
+  } else if (type == 'level_update') {
+    // Weekly reminder to pick a level in the new system → Edit Profile.
+    final uid = FirebaseAuth.instance.currentUser?.uid;
+    if (uid != null) {
+      final doc =
+          await FirebaseFirestore.instance.collection('users').doc(uid).get();
+      final userData = doc.data();
+      if (userData != null) {
+        navigatorKey.currentState?.push(
+          MaterialPageRoute(
+            builder: (_) => EditProfileScreen(userData: userData),
+          ),
+        );
+      }
     }
   } else if (type == 'rate_opponent' && matchId != null) {
     await openRateOpponentDialog(matchId);

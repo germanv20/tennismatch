@@ -588,7 +588,7 @@
   "@rankingCityHeader": {"placeholders": {"city": {"type": "String"}}},
   "rankingNoCityTitle": "Ninguna ciudad configurada",
   "rankingNoCitySubtitle": "Configura tu ciudad en tu perfil para ver tu clasificación local.",
-  "rankingMatchesNeeded": "{count, plural, =1{Juega 1 partido calificado más para aparecer en esta clasificación} other{Juega {count} partidos calificados más para aparecer en esta clasificación}}",
+  "rankingMatchesNeeded": "{count, plural, =1{Juega 1 partido Oficial o Pro-Set más contra un jugador registrado en la app para aparecer en esta clasificación} other{Juega {count} partidos Oficial o Pro-Set más contra jugadores registrados en la app para aparecer en esta clasificación}}",
   "@rankingMatchesNeeded": {"placeholders": {"count": {"type": "int"}}},
   "rankingEmptyTitle": "Todavía no hay clasificación",
   "rankingEmptySubtitle": "Nadie en esta ciudad ha jugado suficientes partidos calificados todavía. ¡Sé el primero!",
@@ -743,7 +743,7 @@
   "linkedWithdrawButton": "Retirar",
   "linkedWithdrawDialogTitle": "¿Retirar este partido?",
   "linkedWithdrawDialogBody": "Se cancelará y no contará.",
-  "linkedLimitPair": "Ya registraste 3 partidos confirmados con {name} en las últimas 24 horas. Inténtalo mañana.",
+  "linkedLimitPair": "Puedes registrar hasta 3 partidos confirmados al día con {name}. Así mantenemos el ranking justo. Inténtalo mañana.",
   "@linkedLimitPair": {
     "placeholders": {
       "name": {}
@@ -773,5 +773,8 @@
   "tourMenuBody": "Aquí están tu perfil, comentarios, Acerca de y Cerrar sesión. Puedes repetir este recorrido desde este menú cuando quieras.",
   "tourFinalTitle": "¡Todo listo!",
   "tourFinalBody": "Encuentra un jugador cerca de ti y juega tu primer partido.",
-  "tourFinalButton": "Ve a buscar tu primer Tennis Match"
+  "tourFinalButton": "Ve a buscar tu primer Tennis Match",
+  "updateRequiredTitle": "Actualización requerida",
+  "updateRequiredBody": "Hay una nueva versión de Tennis Match disponible. Actualiza para seguir usando la app.",
+  "updateNow": "Actualizar ahora"
 }

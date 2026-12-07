@@ -1587,8 +1587,9 @@ class AppLocalizationsEs extends AppLocalizations {
       count,
       locale: localeName,
       other:
-          'Juega $count partidos calificados más para aparecer en esta clasificación',
-      one: 'Juega 1 partido calificado más para aparecer en esta clasificación',
+          'Juega $count partidos Oficial o Pro-Set más contra jugadores registrados en la app para aparecer en esta clasificación',
+      one:
+          'Juega 1 partido Oficial o Pro-Set más contra un jugador registrado en la app para aparecer en esta clasificación',
     );
     return '$_temp0';
   }
@@ -1953,7 +1954,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String linkedLimitPair(Object name) {
-    return 'Ya registraste 3 partidos confirmados con $name en las últimas 24 horas. Inténtalo mañana.';
+    return 'Puedes registrar hasta 3 partidos confirmados al día con $name. Así mantenemos el ranking justo. Inténtalo mañana.';
   }
 
   @override
@@ -2040,4 +2041,14 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get tourFinalButton => 'Ve a buscar tu primer Tennis Match';
+
+  @override
+  String get updateRequiredTitle => 'Actualización requerida';
+
+  @override
+  String get updateRequiredBody =>
+      'Hay una nueva versión de Tennis Match disponible. Actualiza para seguir usando la app.';
+
+  @override
+  String get updateNow => 'Actualizar ahora';
 }

@@ -2,7 +2,7 @@ name: tennismatch
 description: "A new Flutter project."
 publish_to: 'none'
 
-version: 1.4.38+50
+version: 1.4.39+51
 
 environment:
   sdk: ^3.9.2
@@ -31,6 +31,7 @@ dependencies:
   provider: ^6.1.2
   fl_chart: ^0.69.0
   package_info_plus: ^8.1.1
+  in_app_update: ^4.2.3
   share_plus: ^10.1.4
   path_provider: ^2.1.4
   # iOS: Sign in with Apple (App Store guideline 4.8) + SHA-256 for its nonce

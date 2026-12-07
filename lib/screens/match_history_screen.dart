@@ -1,3 +1,4 @@
+import '../utils/deletion_request_utils.dart';
 import '../utils/doubles_utils.dart';
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -121,7 +122,8 @@ class _MatchHistoryScreenState extends State<MatchHistoryScreen> {
     final scoringMode = match['result']?['scoringMode'] as String?;
     final superTiebreakDecider =
         match['result']?['superTiebreakDecider'] == true;
-    final deletionRequest = match['deletionRequest'];
+    // Pending requests nobody answered for 3 days count as no request.
+    final deletionRequest = activeDeletionRequest(match['deletionRequest']);
 
     final bool hasDeleteNotification = deletionRequest != null &&
         ((deletionRequest['status'] == 'pending' &&
@@ -929,13 +931,34 @@ class _MatchHistoryScreenState extends State<MatchHistoryScreen> {
         // Pin matches with a pending deletion request first (partition,
         // so each group keeps its newest-first order).
         bool hasPendingDeletion(QueryDocumentSnapshot d) {
-          final dr = (d.data() as Map<String, dynamic>)['deletionRequest']
-              as Map<String, dynamic>?;
+          final dr = activeDeletionRequest(
+              (d.data() as Map<String, dynamic>)['deletionRequest']);
           return dr != null && dr['status'] == 'pending';
         }
+        // Newest *played* first: the query sorts by logging time, so a match
+        // backdated with the date picker would otherwise show up on top.
+        DateTime playedAt(QueryDocumentSnapshot d) {
+          final m = d.data() as Map<String, dynamic>;
+          final ts = (m['summary'] as Map?)?['matchDate'] ??
+              (m['result'] as Map?)?['matchDate'];
+          if (ts is Timestamp) return ts.toDate();
+          final c = m['completedAt'];
+          return c is Timestamp ? c.toDate() : DateTime.now();
+        }
+
+        DateTime loggedAt(QueryDocumentSnapshot d) {
+          final c = (d.data() as Map<String, dynamic>)['completedAt'];
+          return c is Timestamp ? c.toDate() : DateTime.now();
+        }
+
+        final sortedDocs = [...docs]..sort((a, b) {
+            final byPlayed = playedAt(b).compareTo(playedAt(a));
+            // Same day: the one logged last goes first.
+            return byPlayed != 0 ? byPlayed : loggedAt(b).compareTo(loggedAt(a));
+          });
         final orderedDocs = [
-          ...docs.where(hasPendingDeletion),
-          ...docs.where((d) => !hasPendingDeletion(d)),
+          ...sortedDocs.where(hasPendingDeletion),
+          ...sortedDocs.where((d) => !hasPendingDeletion(d)),
         ];
 
         return ListView.builder(

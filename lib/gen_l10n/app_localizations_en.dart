@@ -1568,8 +1568,10 @@ class AppLocalizationsEn extends AppLocalizations {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: 'Play $count more rated matches to appear on this ranking',
-      one: 'Play 1 more rated match to appear on this ranking',
+      other:
+          'Play $count more Official or Pro-Set matches against players registered in the app to appear on this ranking',
+      one:
+          'Play 1 more Official or Pro-Set match against a player registered in the app to appear on this ranking',
     );
     return '$_temp0';
   }
@@ -1933,7 +1935,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String linkedLimitPair(Object name) {
-    return 'You\'ve already logged 3 confirmed matches with $name in the last 24 hours. Try again tomorrow.';
+    return 'You can log up to 3 confirmed matches per day with $name. This keeps the ranking fair. Try again tomorrow.';
   }
 
   @override
@@ -2019,4 +2021,14 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get tourFinalButton => 'Go find your first Tennis Match';
+
+  @override
+  String get updateRequiredTitle => 'Update required';
+
+  @override
+  String get updateRequiredBody =>
+      'A new version of Tennis Match is available. Please update to keep using the app.';
+
+  @override
+  String get updateNow => 'Update now';
 }

@@ -2862,7 +2862,7 @@ abstract class AppLocalizations {
   /// No description provided for @rankingMatchesNeeded.
   ///
   /// In en, this message translates to:
-  /// **'{count, plural, =1{Play 1 more rated match to appear on this ranking} other{Play {count} more rated matches to appear on this ranking}}'**
+  /// **'{count, plural, =1{Play 1 more Official or Pro-Set match against a player registered in the app to appear on this ranking} other{Play {count} more Official or Pro-Set matches against players registered in the app to appear on this ranking}}'**
   String rankingMatchesNeeded(int count);
 
   /// No description provided for @rankingEmptyTitle.
@@ -3423,7 +3423,7 @@ abstract class AppLocalizations {
   /// No description provided for @linkedLimitPair.
   ///
   /// In en, this message translates to:
-  /// **'You\'ve already logged 3 confirmed matches with {name} in the last 24 hours. Try again tomorrow.'**
+  /// **'You can log up to 3 confirmed matches per day with {name}. This keeps the ranking fair. Try again tomorrow.'**
   String linkedLimitPair(Object name);
 
   /// No description provided for @appTourMenu.
@@ -3575,6 +3575,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Go find your first Tennis Match'**
   String get tourFinalButton;
+
+  /// No description provided for @updateRequiredTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Update required'**
+  String get updateRequiredTitle;
+
+  /// No description provided for @updateRequiredBody.
+  ///
+  /// In en, this message translates to:
+  /// **'A new version of Tennis Match is available. Please update to keep using the app.'**
+  String get updateRequiredBody;
+
+  /// No description provided for @updateNow.
+  ///
+  /// In en, this message translates to:
+  /// **'Update now'**
+  String get updateNow;
 }
 
 class _AppLocalizationsDelegate

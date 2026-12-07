@@ -73,6 +73,12 @@ async function main() {
   const regularMatches = snapshot.docs
       .map((doc) => ({id: doc.id, ...doc.data()}))
       .filter((m) => (m.type || "regular") === "regular")
+      // Same rule as applyEloRatings() since v1.4.39: only Official and
+      // Pro-Set matches (no format = Official) count toward Elo.
+      .filter((m) => {
+        const mode = (m.result && m.result.scoringMode) || "official";
+        return mode === "official" || mode === "proSet";
+      })
       .filter((m) =>
         (m.players || []).filter((u) => u && u !== "guest").length === 2);
 

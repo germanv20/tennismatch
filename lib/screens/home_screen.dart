@@ -6,14 +6,15 @@ import 'package:image_picker/image_picker.dart';
 import 'package:firebase_storage/firebase_storage.dart';
 import 'dart:io';
 import '../services/theme_service.dart';
+import '../utils/deletion_request_utils.dart';
 import '../utils/name_utils.dart';
+import '../utils/open_match_details.dart';
 import '../utils/skill_level.dart';
 import '../widgets/skill_level_prompt.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'available_players_screen.dart';
 import 'match_history_screen.dart';
 import 'linked_match_confirm_screen.dart';
-import 'match_details_screen.dart';
 import 'my_matches_screen.dart';
 import 'incoming_requests_screen.dart';
 import 'player_statistics_screen.dart';
@@ -461,7 +462,7 @@ class _HomeScreenState extends State<HomeScreen> {
     return snap.docs.where((d) {
       final m = d.data() as Map<String, dynamic>;
       if ((m['type'] as String? ?? 'regular') != 'regular') return false;
-      final dr = m['deletionRequest'] as Map<String, dynamic>?;
+      final dr = activeDeletionRequest(m['deletionRequest']);
       if (dr == null || dr['status'] != 'pending') return false;
       if (dr['requestedBy'] == me) return false;
       return !((dr['seenBy'] as List?) ?? const []).contains(me);
@@ -1396,63 +1397,14 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  /// Opens the Match Details screen for a completed regular match (same
-  /// arguments match_history_screen.dart builds), used by deletion-request
-  /// bell items so the user lands where they can accept/reject.
+  /// Opens Match Details for a completed regular match (shared with the
+  /// deletion-request push tap, see utils/open_match_details.dart).
   Future<void> _openMatchDetailsFromBell(String? matchId) async {
-    if (matchId == null) return;
-    final me = widget.currentUser.uid;
-    final doc = await FirebaseFirestore.instance
-        .collection('matches')
-        .doc(matchId)
-        .get();
-    final match = doc.data();
-    if (match == null || !mounted) return;
-
-    final List players = match['players'] ?? [];
-    final playerNames = (match['playerNames'] as Map?) ?? {};
-    final opponentUid = players.firstWhere((u) => u != me, orElse: () => '');
-    final opponentName =
-        formatNameDisplay((playerNames[opponentUid] ?? '').toString());
-    final myName = formatNameDisplay(
-        (playerNames[me] ?? widget.userData['name'] ?? '').toString());
-    final summary = match['summary'] as Map<String, dynamic>? ?? {};
-    final result = match['result'] as Map<String, dynamic>? ?? {};
-    final Timestamp? dateTs =
-        summary['matchDate'] as Timestamp? ?? result['matchDate'] as Timestamp?;
-
-    // Sets are stored from player 1's side; flip so "me" is always p1.
-    final bool meIsP1 = match['player1Uid'] == me;
-    final List rawSets = result['sets'] ?? [];
-    final List sets = meIsP1
-        ? rawSets
-        : rawSets.map((s) {
-            final f = <String, dynamic>{'p1': s['p2'], 'p2': s['p1']};
-            if (s['tb1'] != null && s['tb2'] != null) {
-              f['tb1'] = s['tb2'];
-              f['tb2'] = s['tb1'];
-            }
-            return f;
-          }).toList();
-
-    Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (_) => MatchDetailsScreen(
-          matchId: matchId,
-          players: players,
-          playerName: myName,
-          opponentName: opponentName,
-          opponentUid: opponentUid,
-          sets: sets,
-          location: (result['location'] ?? '').toString(),
-          duration: ((result['durationMinutes'] ?? 0) as num).toInt(),
-          matchDate: dateTs?.toDate() ?? DateTime.now(),
-          notes: result['notes']?.toString(),
-          scoringMode: result['scoringMode'] as String?,
-          superTiebreakDecider: result['superTiebreakDecider'] == true,
-        ),
-      ),
+    if (matchId == null || !mounted) return;
+    await openMatchDetailsById(
+      Navigator.of(context),
+      matchId,
+      fallbackMyName: widget.userData['name']?.toString(),
     );
   }
 
@@ -1614,7 +1566,8 @@ class _HomeScreenState extends State<HomeScreen> {
           int count = 0;
           for (var doc in snapshot.docs) {
             final data = doc.data();
-            final deletionRequest = data['deletionRequest'];
+            final deletionRequest =
+                activeDeletionRequest(data['deletionRequest']);
             if (deletionRequest == null) continue;
             final status = deletionRequest['status'];
             final isRequester =
