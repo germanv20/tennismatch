@@ -8,9 +8,11 @@ import 'incoming_requests_screen.dart';
 import '../widgets/empty_state.dart';
 import '../widgets/error_state.dart';
 import '../widgets/recent_opponents_row.dart';
+import '../widgets/photo_viewer.dart';
 import '../utils/city_utils.dart';
 import '../utils/name_utils.dart';
 import '../utils/skill_level.dart';
+import '../utils/request_expiry_utils.dart';
 import '../widgets/level_filter_sheet.dart';
 
 const weekOrder = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
@@ -82,7 +84,7 @@ class _AvailablePlayersScreenState extends State<AvailablePlayersScreen> {
 
     if (!context.mounted) return;
 
-    if (query.docs.isNotEmpty) {
+    if (freshRequestDocs(query).isNotEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(loc.requestAlreadySent)),
       );
@@ -320,8 +322,8 @@ class _AvailablePlayersScreenState extends State<AvailablePlayersScreen> {
                                 }
 
                                 // UIDs with a pending outgoing request
-                                final pendingUids = requestSnapshot
-                                    .data!.docs
+                                final pendingUids = freshRequestDocs(
+                                        requestSnapshot.data)
                                     .map((doc) => doc['toUid'] as String)
                                     .toSet();
 
@@ -377,7 +379,8 @@ class _AvailablePlayersScreenState extends State<AvailablePlayersScreen> {
                                         }
 
                                         final incomingRequestUids =
-                                            incomingSnapshot.data!.docs
+                                            freshRequestDocs(
+                                                    incomingSnapshot.data)
                                                 .map((doc) =>
                                                     doc['fromUid'] as String)
                                                 .toSet();
@@ -641,14 +644,24 @@ class _AvailablePlayersScreenState extends State<AvailablePlayersScreen> {
             leading: Stack(
               clipBehavior: Clip.none,
               children: [
-                CircleAvatar(
-                  backgroundImage: (data['photoUrl'] != null &&
+                // Tapping the avatar opens the zoomable photo viewer (also
+                // for Google letter/default avatars, which have a URL);
+                // the rest of the card still opens the profile.
+                GestureDetector(
+                  onTap: (data['photoUrl'] != null &&
                           data['photoUrl'].toString().isNotEmpty)
-                      ? NetworkImage(data['photoUrl'])
+                      ? () => showPhotoViewer(
+                          context, data['photoUrl'].toString())
                       : null,
-                  child: data['photoUrl'] == null
-                      ? const Icon(Icons.person)
-                      : null,
+                  child: CircleAvatar(
+                    backgroundImage: (data['photoUrl'] != null &&
+                            data['photoUrl'].toString().isNotEmpty)
+                        ? NetworkImage(data['photoUrl'])
+                        : null,
+                    child: data['photoUrl'] == null
+                        ? const Icon(Icons.person)
+                        : null,
+                  ),
                 ),
                 if (isOnline)
                   Positioned(

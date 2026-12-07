@@ -1,4 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import '../utils/request_expiry_utils.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:tennismatch/gen_l10n/app_localizations.dart';
@@ -118,7 +119,8 @@ class IncomingRequestsList extends StatelessWidget {
                 );
               }
 
-              if (!snapshot.hasData || snapshot.data!.docs.isEmpty) {
+              final freshDocs = freshRequestDocs(snapshot.data);
+              if (!snapshot.hasData || freshDocs.isEmpty) {
                 return EmptyState(
                   icon: Icons.mail_outline,
                   title: loc.noIncomingRequests, // "No incoming requests"
@@ -129,7 +131,7 @@ class IncomingRequestsList extends StatelessWidget {
               debugPrint('📥 Incoming docs count: ${snapshot.data!.docs.length}');
               debugPrint('👤 Current UID: ${FirebaseAuth.instance.currentUser!.uid}');
 
-              final requests = snapshot.data!.docs;
+              final requests = freshDocs;
 
               return ListView.builder(
                 itemCount: requests.length,

@@ -1,6 +1,8 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 
+import '../utils/request_expiry_utils.dart';
+
 /// Outcome of a one-tap "Play again" attempt.
 enum RematchResult {
   /// A new pending match request was created.
@@ -35,7 +37,9 @@ class RematchService {
         .where('toUid', isEqualTo: opponentUid)
         .where('status', isEqualTo: 'pending')
         .get();
-    if (outgoing.docs.isNotEmpty) return RematchResult.alreadyPending;
+    if (freshRequestDocs(outgoing).isNotEmpty) {
+      return RematchResult.alreadyPending;
+    }
 
     final incoming = await db
         .collection('match_requests')
@@ -43,7 +47,9 @@ class RematchService {
         .where('toUid', isEqualTo: me)
         .where('status', isEqualTo: 'pending')
         .get();
-    if (incoming.docs.isNotEmpty) return RematchResult.incomingPending;
+    if (freshRequestDocs(incoming).isNotEmpty) {
+      return RematchResult.incomingPending;
+    }
 
     final confirmed = await db
         .collection('matches')

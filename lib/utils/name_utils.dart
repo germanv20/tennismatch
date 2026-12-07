@@ -1,3 +1,19 @@
+/// Shortens a long full name to "first name + first surname" for tight
+/// layouts: 1-2 words unchanged; 3 words -> first + second; 4+ words ->
+/// first + third (two given names, then the first surname). Display-only.
+String shortenFullName(String input) {
+  final words = input.trim().split(RegExp(r'\s+'));
+  if (words.length <= 2) return input.trim();
+  return words.length == 3
+      ? '${words[0]} ${words[1]}'
+      : '${words[0]} ${words[2]}';
+}
+
+/// Applies [shortenFullName] to each side of a doubles team label
+/// ("Name1 / Name2").
+String shortenTeamLabel(String label) =>
+    label.split('/').map((p) => shortenFullName(p)).join(' / ');
+
 /// Formats a person's name for display: capitalizes the first letter of
 /// each word (split on whitespace) and lowercases the rest, e.g.
 /// "JUAN PEREZ" -> "Juan Perez", "maria lopez" -> "Maria Lopez".

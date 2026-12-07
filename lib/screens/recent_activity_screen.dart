@@ -194,8 +194,12 @@ class _ActivityCard extends StatelessWidget {
     // typed, so some accounts are all-caps) — works unchanged on doubles'
     // "Name1 / Name2" team labels too, since formatNameDisplay just
     // capitalizes each whitespace-separated word.
-    final p1Label = formatNameDisplay(match.player1Label);
-    final p2Label = formatNameDisplay(match.player2Label);
+    // Doubles only: long full names overflow the card, so show first name +
+    // first surname (see shortenFullName).
+    final p1Label = formatNameDisplay(
+        isDoubles ? shortenTeamLabel(match.player1Label) : match.player1Label);
+    final p2Label = formatNameDisplay(
+        isDoubles ? shortenTeamLabel(match.player2Label) : match.player2Label);
     final resultLine = match.isTie
         ? loc.recentActivityTieLine(p1Label, p2Label)
         : (match.player1Won

@@ -505,7 +505,7 @@ exports.onMatchScheduleReminder = onSchedule("every 30 minutes", async () => {
 //    Runs daily. Finds pending requests older than 2 days
 //    and marks them expired, then notifies the sender.
 // ─────────────────────────────────────────────────────
-exports.onMatchRequestExpiry = onSchedule("every 24 hours", async () => {
+exports.onMatchRequestExpiry = onSchedule("every 60 minutes", async () => {
   const twoDaysAgo = new Date(Date.now() - 2 * 24 * 60 * 60 * 1000);
 
   const snapshot = await db.collection("match_requests")

@@ -30,6 +30,7 @@ import 'log_guest_match_screen.dart'; // NEW
 import 'log_doubles_match_screen.dart'; // NEW
 import 'ranking_screen.dart';
 import 'match_requests_screen.dart';
+import '../utils/request_expiry_utils.dart';
 import '../widgets/home_card.dart';
 import '../widgets/app_tour.dart';
 import '../widgets/recent_activity_card.dart';
@@ -1041,12 +1042,10 @@ class _HomeScreenState extends State<HomeScreen> {
         // `seenByRecipient` at all, and a Firestore equality filter on
         // `== false` would silently exclude docs missing the field
         // entirely, hiding them from the badge forever.
-        final incomingCount = incomingSnap.data?.docs
-                .where((d) =>
-                    (d.data() as Map<String, dynamic>)['seenByRecipient'] !=
-                    true)
-                .length ??
-            0;
+        final incomingCount = freshRequestDocs(incomingSnap.data)
+            .where((d) =>
+                (d.data() as Map<String, dynamic>)['seenByRecipient'] != true)
+            .length;
         return StreamBuilder<QuerySnapshot>(
           stream: FirebaseFirestore.instance
               .collection('match_requests')
@@ -1135,6 +1134,7 @@ class _HomeScreenState extends State<HomeScreen> {
     ) async {
       for (final doc in snap.docs) {
         final data = doc.data() as Map<String, dynamic>;
+        if (type == 'incoming_pending' && isRequestStale(data)) continue;
         final otherUid = otherUidOf(data);
         if (otherUid.isEmpty) continue;
         final userSnap = await firestore.collection('users').doc(otherUid).get();
@@ -1165,8 +1165,9 @@ class _HomeScreenState extends State<HomeScreen> {
     // the user has viewed it in the dropdown — the item itself stays in the
     // list below (still pending, still worth seeing again), only the badge
     // count reacts to this flag (see _buildNotificationBell).
-    final unseenIncoming = incomingSnap.docs.where(
-        (d) => (d.data() as Map<String, dynamic>)['seenByRecipient'] != true);
+    final unseenIncoming = incomingSnap.docs.where((d) =>
+        !isRequestStale(d.data()) &&
+        (d.data() as Map<String, dynamic>)['seenByRecipient'] != true);
     if (unseenIncoming.isNotEmpty) {
       final seenBatch = firestore.batch();
       for (final doc in unseenIncoming) {
@@ -1527,7 +1528,7 @@ class _HomeScreenState extends State<HomeScreen> {
         .where('toUid', isEqualTo: userId)
         .where('status', isEqualTo: 'pending')
         .snapshots()
-        .map((s) => s.docs.length);
+        .map((s) => freshRequestDocs(s).length);
   }
  
   Stream<int> getNewMatchesCount(String userId) {
@@ -1554,7 +1555,7 @@ class _HomeScreenState extends State<HomeScreen> {
         .where('fromUid', isEqualTo: userId)
         .where('status', isEqualTo: 'pending')
         .snapshots()
-        .map((s) => s.docs.length);
+        .map((s) => freshRequestDocs(s).length);
   }
  
   Stream<int> getPendingDeletionRequestsCount(String userId) {

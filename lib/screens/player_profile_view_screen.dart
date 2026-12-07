@@ -6,6 +6,7 @@ import 'package:country_picker/country_picker.dart';
 import '../utils/city_utils.dart';
 import '../utils/name_utils.dart';
 import '../utils/ranking_utils.dart';
+import '../utils/request_expiry_utils.dart';
 import '../utils/skill_level.dart';
 import '../widgets/profile_stat_grid.dart';
 import '../widgets/head_to_head_card.dart';
@@ -326,7 +327,7 @@ class _PlayerProfileViewScreenState extends State<PlayerProfileViewScreen> {
                           .snapshots(),
                       builder: (context, snapshot) {
                         final hasRequest =
-                            snapshot.hasData && snapshot.data!.docs.isNotEmpty;
+                            freshRequestDocs(snapshot.data).isNotEmpty;
 
                         return ElevatedButton(
                           onPressed: isLoading

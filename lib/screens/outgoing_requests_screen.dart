@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import '../utils/request_expiry_utils.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:tennismatch/gen_l10n/app_localizations.dart';
 import '../widgets/empty_state.dart';
@@ -85,7 +86,7 @@ class OutgoingRequestsList extends StatelessWidget {
           final requests = allDocs.where((doc) {
             final data = doc.data() as Map<String, dynamic>;
             final status = data['status'] as String? ?? '';
-            if (status == 'pending') return true;
+            if (status == 'pending') return true; // stale ones show as expired below
             if (status == 'expired') {
               // Show expired requests for 1 day so user sees the badge
               final createdAt = data['createdAt'] as Timestamp?;
@@ -111,7 +112,8 @@ class OutgoingRequestsList extends StatelessWidget {
               final data = request.data() as Map<String, dynamic>;
               final toUid = data['toUid'] as String? ?? '';
               final status = data['status'] as String? ?? 'pending';
-              final isExpired = status == 'expired';
+              final isExpired =
+                  status == 'expired' || isRequestStale(data);
 
               return FutureBuilder<DocumentSnapshot>(
                 future: FirebaseFirestore.instance
