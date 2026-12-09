@@ -3,7 +3,9 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:country_picker/country_picker.dart';
 import '../gen_l10n/app_localizations.dart';
+import '../utils/city_catalog.dart';
 import '../utils/skill_level.dart';
+import '../widgets/city_field.dart';
 import '../widgets/skill_level_picker.dart';
 
 class EditProfileScreen extends StatefulWidget {
@@ -18,7 +20,6 @@ class EditProfileScreen extends StatefulWidget {
 class _EditProfileScreenState extends State<EditProfileScreen> {
   final _formKey = GlobalKey<FormState>();
   final TextEditingController _nameController = TextEditingController();
-  final TextEditingController _cityController = TextEditingController();
 
   DateTime? birthdate;
   String? name;
@@ -94,29 +95,16 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     }
     availability = List<String>.from(data['availability'] ?? []);
     _nameController.text = name ?? '';
-    _cityController.text = city ?? '';
   }
 
   @override
   void dispose() {
     _nameController.dispose();
-    _cityController.dispose();
     super.dispose();
   }
 
   bool isSaving = false;
 
-
-  /// Formats a city name for storage: trims whitespace and capitalizes
-  /// only the first letter, preserving accents and the rest of the text
-  /// exactly as the user typed it (e.g. "popayán" -> "Popayán").
-  /// Matching/grouping by city (e.g. in AvailablePlayersScreen) normalizes
-  /// accents/case separately at comparison time, so this stays display-safe.
-  static String _formatCity(String input) {
-    final trimmed = input.trim();
-    if (trimmed.isEmpty) return trimmed;
-    return trimmed[0].toUpperCase() + trimmed.substring(1);
-  }
 
   Future<void> saveProfile() async {
     final loc = AppLocalizations.of(context)!;
@@ -152,9 +140,11 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     try {
       final uid = FirebaseAuth.instance.currentUser!.uid;
 
+      final resolvedCity = CityCatalog.resolve(countryCode, city ?? '');
+
       final updateData = {
         'name': name!.trim(),
-        'city': _formatCity(city ?? ''),
+        'city': resolvedCity.city,
         'country': country,
         'countryCode': countryCode,
         if (levelValue != null)
@@ -169,6 +159,11 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
           .collection('users')
           .doc(uid)
           .update(updateData);
+
+      if (resolvedCity.isCustom &&
+          resolvedCity.city != (widget.userData['city'] as String?)) {
+        CityCatalog.reportCustomCity(resolvedCity.city, countryCode);
+      }
 
       if (!mounted) return;
 
@@ -252,6 +247,13 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
               const SizedBox(height: 12),
 
               // ── Country — required ──
+              Text(
+                loc.countryOfResidence,
+                style: const TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
               ListTile(
                 contentPadding: EdgeInsets.zero,
                 title: Row(
@@ -339,10 +341,11 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
               const SizedBox(height: 12),
 
               // ── City — required ──
-              TextFormField(
-                controller: _cityController,
+              CityField(
+                countryCode: countryCode,
+                initialText: city ?? '',
                 decoration: InputDecoration(
-                  labelText: loc.city,
+                  labelText: loc.cityOfResidence,
                   border: const OutlineInputBorder(),
                 ),
                 onChanged: (value) => city = value,

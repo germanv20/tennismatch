@@ -69,6 +69,19 @@ class _AvailablePlayersScreenState extends State<AvailablePlayersScreen> {
     super.dispose();
   }
 
+  /// Key for grouping players under a city header in "All cities": the
+  /// normalized city plus the country, so "New York, USA" and a "New York"
+  /// typed by someone whose country is Argentina don't share one header
+  /// (which was labeled with whichever player's country came first).
+  String _cityGroupKey(Map<String, dynamic> data) {
+    final city = normalizeCityForComparison(data['city'] as String? ?? '');
+    final code = (data['countryCode'] as String? ?? '').trim().toUpperCase();
+    final country = code.isNotEmpty
+        ? code
+        : (data['country'] as String? ?? '').trim().toLowerCase();
+    return '$city|$country';
+  }
+
   Future<void> requestMatch(BuildContext context, String toUid) async {
     final loc = AppLocalizations.of(context)!;
     final fromUid = FirebaseAuth.instance.currentUser!.uid;
@@ -398,10 +411,8 @@ class _AvailablePlayersScreenState extends State<AvailablePlayersScreen> {
                                   final bData =
                                       b.data() as Map<String, dynamic>;
                                   if (!_filterByCity) {
-                                    final aCity = normalizeCityForComparison(
-                                        aData['city'] as String? ?? '');
-                                    final bCity = normalizeCityForComparison(
-                                        bData['city'] as String? ?? '');
+                                    final aCity = _cityGroupKey(aData);
+                                    final bCity = _cityGroupKey(bData);
                                     final cityCompare =
                                         aCity.compareTo(bCity);
                                     if (cityCompare != 0) return cityCompare;
@@ -429,9 +440,7 @@ class _AvailablePlayersScreenState extends State<AvailablePlayersScreen> {
 
                                   if (!_filterByCity &&
                                       playerCityRaw.isNotEmpty) {
-                                    final normalizedCity =
-                                        normalizeCityForComparison(
-                                            playerCityRaw);
+                                    final normalizedCity = _cityGroupKey(data);
                                     if (normalizedCity != lastCityHeader) {
                                       lastCityHeader = normalizedCity;
                                       final countryDisplay =

@@ -8,7 +8,9 @@ import '../gen_l10n/app_localizations.dart';
 import '../main.dart' show rootScaffoldMessengerKey;
 import '../services/h2h_service.dart';
 import '../services/profile_photo_service.dart';
+import '../utils/city_catalog.dart';
 import '../utils/skill_level.dart';
+import '../widgets/city_field.dart';
 import '../widgets/skill_level_picker.dart';
 
 class CompleteProfileScreen extends StatefulWidget {
@@ -96,17 +98,6 @@ class _CompleteProfileScreenState extends State<CompleteProfileScreen> {
   }
 
 
-  /// Formats a city name for storage: trims whitespace and capitalizes
-  /// only the first letter, preserving accents and the rest of the text
-  /// exactly as the user typed it (e.g. "popayán" -> "Popayán").
-  /// Matching/grouping by city (e.g. in AvailablePlayersScreen) normalizes
-  /// accents/case separately at comparison time, so this stays display-safe.
-  static String _formatCity(String input) {
-    final trimmed = input.trim();
-    if (trimmed.isEmpty) return trimmed;
-    return trimmed[0].toUpperCase() + trimmed.substring(1);
-  }
-
   /// "Not you?" escape hatch: confirm, then sign out. This screen is rendered
   /// in place by main.dart's auth listener, so signing out swaps it back to
   /// the login screen on its own.
@@ -172,10 +163,14 @@ class _CompleteProfileScreenState extends State<CompleteProfileScreen> {
         await _claimGuestMatches(uid, normalisedPhone);
       }
 
+      // Canonical spelling when the city is in the catalog; otherwise kept
+      // as typed and reported for review after the save succeeds.
+      final resolvedCity = CityCatalog.resolve(countryCode, city ?? '');
+
       final Map<String, dynamic> updateData = {
         'birthDate': Timestamp.fromDate(birthdate!),
         'age': getAge(birthdate!),
-        'city': _formatCity(city ?? ''),
+        'city': resolvedCity.city,
         'country': country,
         'countryCode': countryCode,
         ...SkillLevel.toFirestore(
@@ -193,6 +188,10 @@ class _CompleteProfileScreenState extends State<CompleteProfileScreen> {
           .collection('users')
           .doc(uid)
           .update(updateData);
+
+      if (resolvedCity.isCustom) {
+        CityCatalog.reportCustomCity(resolvedCity.city, countryCode);
+      }
 
       if (!mounted) return;
       Navigator.pop(context);
@@ -612,7 +611,7 @@ class _CompleteProfileScreenState extends State<CompleteProfileScreen> {
               const SizedBox(height: 12),
 
               Text(
-                loc.country,
+                loc.countryOfResidence,
                 style: const TextStyle(
                   fontSize: 16,
                   fontWeight: FontWeight.w500,
@@ -708,7 +707,9 @@ class _CompleteProfileScreenState extends State<CompleteProfileScreen> {
               // (Edit Profile field, profile stat grid labels) since
               // those aren't the data-entry point users were getting
               // wrong — see CLAUDE.md.
-              TextFormField(
+              CityField(
+                countryCode: countryCode,
+                initialText: city ?? '',
                 decoration: InputDecoration(labelText: loc.cityOfResidence),
                 onChanged: (value) => city = value,
                 validator: (value) => value == null || value.isEmpty

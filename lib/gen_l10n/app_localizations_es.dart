@@ -1034,6 +1034,17 @@ class AppLocalizationsEs extends AppLocalizations {
   String get cityOfResidence => 'Ciudad de residencia';
 
   @override
+  String get countryOfResidence => 'País de residencia';
+
+  @override
+  String get cityHint => 'Empieza a escribir y elige tu ciudad';
+
+  @override
+  String cityUseAnyway(String city) {
+    return 'Usar \"$city\" de todos modos';
+  }
+
+  @override
   String get country => 'País';
 
   @override

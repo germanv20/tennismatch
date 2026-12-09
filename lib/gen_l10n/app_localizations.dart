@@ -1934,6 +1934,24 @@ abstract class AppLocalizations {
   /// **'City of residence'**
   String get cityOfResidence;
 
+  /// No description provided for @countryOfResidence.
+  ///
+  /// In en, this message translates to:
+  /// **'Country of residence'**
+  String get countryOfResidence;
+
+  /// No description provided for @cityHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Start typing and pick your city'**
+  String get cityHint;
+
+  /// No description provided for @cityUseAnyway.
+  ///
+  /// In en, this message translates to:
+  /// **'Use \"{city}\" anyway'**
+  String cityUseAnyway(String city);
+
   /// No description provided for @country.
   ///
   /// In en, this message translates to:

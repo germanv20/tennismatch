@@ -1160,6 +1160,56 @@ exports.onOpponentRatingCreated = onDocumentCreated(
 //    currentUser.delete(), not to a privileged server-side deletion,
 //    so the client never needs to re-authenticate before calling this.
 // ─────────────────────────────────────────────────────
+/**
+ * Records a city a user typed that is not in the app's bundled list, so the
+ * owner can review it in the Firebase Console (collection `cities`).
+ * status: 'pending' -> owner sets 'approved' (then it appears in everyone's
+ * suggestions) or 'rejected'. Never overwrites an already approved/rejected
+ * decision. Callable (not a users-doc trigger) so it only runs when a user
+ * actually saves a custom city, not on every lastActive heartbeat.
+ */
+exports.reportCustomCity = onCall(async (request) => {
+  if (!request.auth) {
+    throw new HttpsError("unauthenticated", "You must be signed in.");
+  }
+  const uid = request.auth.uid;
+  const city = String((request.data || {}).city || "").trim();
+  const cc = String((request.data || {}).countryCode || "")
+      .trim().toUpperCase();
+  if (city.length < 2 || city.length > 60 || !/^[A-Z]{2}$/.test(cc) ||
+      /https?:|www\.|@|\d{3,}/i.test(city)) {
+    throw new HttpsError("invalid-argument", "invalid_city");
+  }
+  const key = city.normalize("NFD").replace(/[̀-ͯ]/g, "")
+      .toLowerCase().replace(/\s+/g, " ");
+  const ref = db.collection("cities").doc(`${cc}__${key}`.replace(/\//g, "-"));
+
+  await db.runTransaction(async (tx) => {
+    const snap = await tx.get(ref);
+    if (!snap.exists) {
+      tx.set(ref, {
+        name: city,
+        countryCode: cc,
+        status: "pending",
+        reportCount: 1,
+        reporters: [uid],
+        createdAt: admin.firestore.FieldValue.serverTimestamp(),
+        lastReportedAt: admin.firestore.FieldValue.serverTimestamp(),
+      });
+      return;
+    }
+    const data = snap.data();
+    if (data.status !== "pending") return;
+    if ((data.reporters || []).includes(uid)) return;
+    tx.update(ref, {
+      reportCount: admin.firestore.FieldValue.increment(1),
+      reporters: admin.firestore.FieldValue.arrayUnion(uid),
+      lastReportedAt: admin.firestore.FieldValue.serverTimestamp(),
+    });
+  });
+  return {ok: true};
+});
+
 exports.deleteMyAccount = onCall(async (request) => {
   if (!request.auth) {
     throw new HttpsError("unauthenticated", "You must be signed in.");

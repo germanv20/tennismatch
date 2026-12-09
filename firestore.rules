@@ -111,6 +111,16 @@ service cloud.firestore {
       allow update: if false;
     }
     // -------------------------
+    // CITIES (city picker suggestions)
+    // Clients may only read owner-approved cities (the app's query filters
+    // status == 'approved'). Pending/rejected entries and all writes go
+    // through the reportCustomCity Cloud Function / the Firebase Console.
+    // -------------------------
+    match /cities/{cityId} {
+      allow read: if isAuthenticated() && resource.data.status == 'approved';
+      allow write: if false;
+    }
+    // -------------------------
     // MATCHES
     // -------------------------
     match /matches/{matchId} {
